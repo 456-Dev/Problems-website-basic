@@ -1,0 +1,70 @@
+/* 456 home: one project per screen, like a film's title cards. One focal point per screen. */
+body:has(.rl) .cursor-spotlight { display: none; }
+body:has(.rl)::before, body:has(.rl)::after { display: none !important; }
+html:has(.rl) { scroll-snap-type: y proximity; scroll-behavior: smooth; }
+
+.rl { --m: clamp(22px, 5vw, 72px); --y: #ffe500; background: #000; color: #fff;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.rl a { color: inherit; text-decoration: none; }
+
+/* opening card: the logo, optically centered (a touch above true center) */
+.rl-open { position: relative; height: 100vh; height: 100svh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; padding: var(--m); padding-bottom: calc(var(--m) + 4svh - 36px);
+  scroll-snap-align: start; }
+.rl-logo { width: min(300px, 52vw); height: auto; display: block; }
+.rl-by { margin: 28px 0 0; font-size: clamp(26px, 4.2vw, 44px); font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+.rl-what { margin: 12px 0 0; font-size: clamp(16px, 2vw, 20px); color: #9a9a9a; }
+.rl-down { position: absolute; left: 50%; bottom: var(--m); transform: translateX(-50%);
+  font: 700 13px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .2em; text-transform: uppercase; color: var(--y);
+  animation: rlBob 2.4s ease-in-out infinite; }
+@keyframes rlBob { 50% { transform: translate(-50%, 6px); } }
+
+/* each project = a full-screen title card */
+.rl-reel { position: relative; display: flex; align-items: flex-end; height: 100vh; height: 100svh; min-height: 520px;
+  overflow: hidden; scroll-snap-align: start; isolation: isolate; border-top: 1px solid #1c1c1c; }
+.rl-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2;
+  transform: scale(1.02); transition: transform 1.6s cubic-bezier(.2, .7, .2, 1); }
+.rl-reel:hover .rl-bg { transform: scale(1.06); }
+.rl-shade { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0,0,0,.2) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,.55) 60%, rgba(0,0,0,.93) 100%); }
+.rl-reel::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: url(/assets/board/grain.png); mix-blend-mode: multiply; opacity: .55; }
+
+.rl-slate { display: flex; flex-direction: column; gap: 16px; padding: var(--m); max-width: 980px; }
+.rl-meta { display: flex; align-items: center; gap: 14px; font: 700 13px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: .2em; text-transform: uppercase; color: #cfcfcf; }
+.rl-meta b { color: #000; background: var(--y); padding: 6px 8px 5px; letter-spacing: .08em; }
+.rl-title { font-size: clamp(44px, 8.6vw, 128px); font-weight: 800; line-height: .92; letter-spacing: -.045em; }
+.rl-line { max-width: 34em; font-size: clamp(17px, 2vw, 22px); line-height: 1.4; color: #d6d6d6; }
+.rl-go { align-self: flex-start; margin-top: 10px; padding: 16px 22px; background: var(--y); color: #000;
+  font: 700 14px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .16em; text-transform: uppercase;
+  transition: transform .2s ease, box-shadow .2s ease; box-shadow: 0 0 0 0 #fff; }
+.rl-reel:hover .rl-go, .rl-reel:focus-visible .rl-go { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 #fff; }
+.rl-reel:focus-visible { outline: 3px solid var(--y); outline-offset: -6px; }
+
+/* Question The Day: a wall of the real strangers, gray until you hover */
+.rl-faces { position: absolute; inset: -2%; z-index: -2; display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px;
+  transform: rotate(-4deg) scale(1.08); }
+.rl-faces i { display: block; aspect-ratio: 1; filter: grayscale(1) brightness(.75); transition: filter .5s ease; }
+.rl-reel:hover .rl-faces i:nth-child(3n+1) { filter: grayscale(0) brightness(.95); }
+@media (max-width: 760px) { .rl-faces { grid-template-columns: repeat(6, 1fr); } }
+
+/* the book: the actual cover, standing on the right */
+.rl-bookreel { background: radial-gradient(70% 70% at 72% 40%, #2a2a2a, #000 70%); }
+.rl-book { position: absolute; z-index: -2; right: 9vw; top: 50%; height: 70%; width: auto; transform: translateY(-56%) rotate(3deg);
+  box-shadow: -14px 0 0 -6px #e9e5dc, -20px 6px 0 -8px #cfcac0, 0 40px 80px rgba(0,0,0,.7); transition: transform .6s cubic-bezier(.2,.8,.3,1.3); }
+.rl-reel:hover .rl-book { transform: translateY(-58%) rotate(0deg) scale(1.03); }
+@media (max-width: 760px) {
+  .rl-book { right: 50%; top: 8%; height: auto; width: 62vw; transform: translateX(50%) rotate(3deg); }
+  .rl-reel:hover .rl-book { transform: translateX(50%) rotate(0deg); }
+}
+
+.rl-end { display: flex; justify-content: center; gap: 32px; padding: 48px var(--m) 56px;
+  font: 700 13px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .2em; text-transform: uppercase; }
+.rl-end a { color: #9a9a9a; } .rl-end a:hover { color: var(--y); }
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.rl) { scroll-behavior: auto; }
+  .rl-down { animation: none; }
+  .rl-bg, .rl-book, .rl-go, .rl-faces i { transition: none; }
+}
