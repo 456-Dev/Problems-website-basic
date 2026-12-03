@@ -11,6 +11,23 @@ export default function Room({ works, faces, tagline }: { works: Work[]; faces: 
   const room = useRef<HTMLDivElement>(null);
   const [lit, setLit] = useState(0);          // how many lights are on (power-up sequence)
   const [hot, setHot] = useState<string | null>(null);
+  const [shown, setShown] = useState<number[]>(() => Array.from({ length: 25 }, (_, k) => k % faces.length));
+  const [flip, setFlip] = useState(-1);
+
+  // every ~1.3 s one face on the wall swaps for another stranger
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || faces.length <= 25) return;
+    let next = 25;
+    const t = setInterval(() => {
+      const slot = Math.floor(Math.random() * 25);
+      setFlip(slot);
+      setTimeout(() => {
+        setShown((s) => { const c = s.slice(); c[slot] = next % faces.length; next++; return c; });
+        setFlip(-1);
+      }, 260);
+    }, 1300);
+    return () => clearInterval(t);
+  }, [faces.length]);
 
   // lights clunk on one by one
   useEffect(() => {
@@ -71,7 +88,7 @@ export default function Room({ works, faces, tagline }: { works: Work[]; faces: 
                   <span className="sr-facewall">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img className="sr-qtdlogo" src="/logo.png" alt="Question The Day" />
-                    <span className="sr-grid">{faces.map((f, k) => <i key={k} style={f} />)}</span>
+                    <span className="sr-grid">{shown.map((f, k) => <i key={k} style={faces[f]} className={k === flip ? "fl" : undefined} />)}</span>
                   </span>
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element

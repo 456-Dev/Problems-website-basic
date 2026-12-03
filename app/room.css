@@ -32,7 +32,7 @@ body:has(.sr)::before, body:has(.sr)::after { display: none !important; }
 
 /* the row of works */
 .sr-works { position: relative; z-index: 1; list-style: none; margin: 0; padding: 0 var(--m);
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(16px, 3vw, 56px);
+  display: grid; grid-template-columns: 1.45fr 1fr 1fr .9fr; gap: clamp(16px, 3vw, 56px);
   align-items: end; height: calc(100svh - 190px); min-height: 560px; padding-bottom: 12svh; }
 .sr-work { position: relative; height: 100%; }
 .sr-work > a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
@@ -64,22 +64,49 @@ body:has(.sr)::before, body:has(.sr)::after { display: none !important; }
   transform: perspective(900px) rotateY(calc(var(--tx) * 7deg)) rotateX(calc(var(--ty) * -4deg));
   filter: brightness(.06) saturate(.4);
   box-shadow: 0 30px 50px -10px #000, 0 0 0 1px #ffffff10; }
-.sr-obj img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sr-obj img { display: block; width: 100%; height: auto; }
+/* glass glare that sweeps across on hover */
+.sr-obj::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background: linear-gradient(115deg, transparent 35%, #ffffff1f 47%, #ffffff08 53%, transparent 62%);
+  background-size: 250% 100%; background-position: 120% 0; transition: background-position 1.1s cubic-bezier(.2,.8,.2,1); }
+.sr-work.hot .sr-obj::after { background-position: -40% 0; }
 
-.sr-print .sr-obj  { width: min(100%, 250px); aspect-ratio: 4/5; border: 10px solid #f4efe6; box-sizing: content-box; }
-.sr-poster .sr-obj { width: min(100%, 240px); aspect-ratio: 3/4; }
-.sr-book .sr-obj   { width: min(80%, 190px); aspect-ratio: 5/7; border-radius: 2px 5px 5px 2px;
-  box-shadow: inset 6px 0 8px -4px #0008, 10px 10px 0 -2px #d9d2c4, 0 30px 50px -10px #000; }
-.sr-faces .sr-obj  { width: min(100%, 290px); }
+/* Nepal: gallery print, black wood frame, white mat, uncropped (wide) */
+.sr-print .sr-obj { width: min(100%, 420px); padding: 16px; background: #f5f1e8;
+  border: 9px solid #141210; box-shadow: inset 0 0 0 1px #0003, 0 0 0 1px #2a2520, 0 34px 50px -12px #000; }
+.sr-print .sr-obj img { box-shadow: inset 0 0 0 1px #0002, 0 1px 2px #0005; }
+
+/* America: cinema poster lightbox, steel edge, backlit, uncropped (square) */
+.sr-poster .sr-obj { width: min(100%, 270px); padding: 7px; border-radius: 3px;
+  background: linear-gradient(145deg, #8d8a84, #3d3b38 40%, #a3a09a 60%, #2c2a28);
+  box-shadow: 0 0 0 1px #000, 0 34px 50px -12px #000; }
+.sr-poster .sr-obj img { border-radius: 1px; }
+.sr-work.on.sr-poster .sr-obj { box-shadow: 0 0 0 1px #000, 0 0 40px -6px #fff1d055, 0 34px 50px -12px #000; }
+
+/* The book: a real 3D book (cover, spine, page block), standing on a plinth */
+.sr-book .sr-obj { width: min(78%, 200px); box-shadow: none; transform-style: preserve-3d;
+  transform: perspective(900px) rotateY(calc(-22deg + var(--tx) * 10deg)) rotateX(calc(var(--ty) * -4deg)); }
+.sr-book .sr-obj img { border-radius: 1px 4px 4px 1px; box-shadow: inset 5px 0 6px -3px #0007, 0 34px 50px -12px #000; position: relative; z-index: 1; }
+.sr-book .sr-obj::before { content: ""; position: absolute; top: 2px; bottom: 2px; right: -1px; width: 22px; z-index: 0;
+  transform-origin: 0 50%; transform: translateX(100%) rotateY(90deg) translateX(-100%);
+  background: repeating-linear-gradient(#f1ece0 0 1px, #d9d2c2 1px 2px); }
+.sr-work.hot.sr-book .sr-obj { transform: perspective(900px) translateY(-8px) rotateY(calc(-8deg + var(--tx) * 12deg)); }
+.sr-book > a::after { content: ""; position: absolute; left: 50%; bottom: 182px; width: min(72%, 230px); height: 14px;
+  transform: translateX(-50%); background: linear-gradient(#2a2520, #14110e); border-top: 1px solid #4a4136; border-radius: 2px; }
+
+/* Question The Day: lit face wall */
+.sr-faces .sr-obj { width: min(100%, 300px); }
+.sr-work.on.sr-faces .sr-obj { box-shadow: 0 0 0 1px #000, 0 0 50px -10px #ffe50033, 0 34px 50px -12px #000; }
 
 .sr-facewall { display: block; position: relative; background: #0d0d0d; padding: 10px; }
 .sr-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
-.sr-grid i { display: block; aspect-ratio: 1; filter: grayscale(1) contrast(1.05); transition: filter .4s; }
+.sr-grid i { display: block; aspect-ratio: 1; filter: grayscale(1) contrast(1.05); transition: filter .4s, transform .26s, opacity .26s; }
+.sr-grid i.fl { transform: scaleY(0); opacity: .3; }
 .sr .sr-qtdlogo { position: absolute; max-width: none; z-index: 1; top: -22px; right: -22px; width: 58px !important; height: 58px !important; transform: rotate(8deg);
   box-shadow: 0 8px 18px #000a; }
 
 /* plaque under each work */
-.sr-plaque { position: relative; margin-top: 40px; width: min(100%, 290px); text-align: center; height: 150px; }
+.sr-plaque { position: relative; margin-top: 40px; width: min(100%, 320px); text-align: center; height: 150px; }
 .sr-plaque::before { content: ""; position: absolute; left: 50%; top: -34px; width: 110%; height: 26px; transform: translateX(-50%);
   background: radial-gradient(closest-side, #ffe7b833, transparent); opacity: 0; transition: opacity .5s; }
 .sr-work.on .sr-plaque::before { opacity: 1; }
@@ -122,7 +149,8 @@ body:has(.sr)::before, body:has(.sr)::after { display: none !important; }
   .sr-work { height: auto; }
   .sr-work > a { padding-top: 90px; }
   .sr-beam { width: 110%; height: calc(100% - 120px); }
-  .sr-print .sr-obj { width: 62vw; } .sr-poster .sr-obj { width: 64vw; } .sr-book .sr-obj { width: 50vw; } .sr-faces .sr-obj { width: 76vw; }
+  .sr-print .sr-obj { width: 80vw; } .sr-poster .sr-obj { width: 72vw; } .sr-book .sr-obj { width: 52vw; } .sr-faces .sr-obj { width: 80vw; }
+  .sr-book > a::after { display: none; }
   .sr-obj { transform: none; }
   .sr .sr-qtdlogo { right: -8px; top: -26px; width: 50px !important; height: 50px !important; }
   .sr-plaque { height: auto; padding-bottom: 10px; }

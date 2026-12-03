@@ -52,7 +52,7 @@ const works: Work[] = [
 export default function Home() {
   return (
     <main>
-      <Room works={works} faces={wall.slice(0, 25).map(tile)} tagline="Michael Linares · street interviews, films and a book" />
+      <Room works={works} faces={wall.map(tile)} tagline="Michael Linares · street interviews, films and a book" />
     </main>
   );
 }
