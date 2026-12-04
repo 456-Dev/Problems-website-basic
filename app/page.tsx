@@ -3,6 +3,7 @@ import episodes from "@/public/qtd/data/episodes.json";
 import atlas from "@/public/qtd/data/atlas.json";
 import "./room.css";
 import Room, { type Work } from "@/components/home/Room";
+import onion from "@/public/assets/board/onion.json";
 
 // The old homepage is parked in app/_previous-home (a private folder, so it isn't a route).
 // The components still import these types from "@/app/page".
@@ -42,6 +43,9 @@ const works: Work[] = [
   { id: "qtd", href: "/qtd/", kind: "Series", year: "2025–26", title: "Question The Day",
     line: `One question, asked to strangers on the street. ${eps.length} episodes, ${strangers.toLocaleString("en-US")} people, ${countries} countries.`,
     go: "Pick a question", art: "faces" },
+  { id: "problems", href: "/problems/", kind: "Archive", year: "27 countries", title: "What Is Your Problem?",
+    line: `${onion.people.toLocaleString("en-US")} strangers named their biggest problem. Sorted by hand, ring by ring: category, group, tag.`,
+    go: "Open the onion", art: "onion", img: "/assets/board/onion.svg" },
   { id: "america", href: "/america", kind: "Documentary", year: "2025", title: "One Question for America",
     line: "A road trip from Los Angeles to New York. 3 questions, 14 states, over 200 strangers.", go: "Take the trip",
     art: "poster", img: "/assets/america/film/poster-wall.jpg", pos: "50% 40%" },

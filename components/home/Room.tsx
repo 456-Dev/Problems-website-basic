@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 export type Work = {
   id: string; href: string; kind: string; year: string; title: string; line: string; go: string;
-  art: "print" | "green" | "faces" | "poster" | "book"; img?: string; pos?: string;
+  art: "print" | "green" | "faces" | "poster" | "book" | "onion"; img?: string; pos?: string;
 };
 type Tile = { backgroundImage: string; backgroundSize: string; backgroundPosition: string };
 
@@ -105,6 +105,12 @@ export default function Room({ works, faces, tagline }: { works: Work[]; faces: 
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={w.img} alt="" />
                     <span className="sr-gtitle">The Nepal Problem Solver Report</span>
+                  </span>
+                ) : w.art === "onion" ? (
+                  // the onion of /problems: his rings only (category · group · tag), no faces
+                  <span className="sr-onionplate">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={w.img} alt="" />
                   </span>
                 ) : w.art === "book" ? (
                   <span className="sr-bk" aria-hidden>
