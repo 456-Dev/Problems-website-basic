@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type React from "react";
-import { TOOLS, TOTAL_TOOLS, defaults, buildLut, applyLut, wrap, type Tool } from "./tools";
+import { TOOLS, TOTAL_TOOLS, defaults, buildLut, applyLut, applyFx, isDefault, wrap, type Tool } from "./tools";
 
 const PREVIEW_MAX = 2048;
 
@@ -77,6 +77,7 @@ export default function Editor() {
       const ctx = c.getContext("2d")!;
       if (!out.current || out.current.width !== prev.width) out.current = new ImageData(prev.width, prev.height);
       applyLut(prev.data, out.current.data, lut);
+      applyFx(out.current, state, enabled);
       ctx.putImageData(before ? prev : out.current, 0, 0);
       // average brightness before / after (all channels)
       const s = prev.data, o = out.current.data;
@@ -89,7 +90,7 @@ export default function Editor() {
       setClip({ lo: a / n, hi: b / n });
     });
     return () => cancelAnimationFrame(raf);
-  }, [img, lut, before]);
+  }, [img, lut, before, state, enabled]);
 
   // Paste, drop, before/after key.
   useEffect(() => {
@@ -128,6 +129,7 @@ export default function Editor() {
     const src = full.getContext("2d")!.getImageData(0, 0, full.width, full.height);
     const dst = ctx.createImageData(full.width, full.height);
     applyLut(src.data, dst.data, lut);
+    applyFx(dst, state, enabled);
     ctx.putImageData(dst, 0, 0);
     c.toBlob(
       (b) => {
@@ -206,6 +208,7 @@ export default function Editor() {
             <li key={t.id}>
               <button className={t.id === active ? "on" : ""} onClick={() => setActive(t.id)}>
                 <i>{pad(t.n)}</i> {t.name}
+                {enabled[t.id] && !isDefault(t, state[t.id]) && <b className="ed-dot" />}
               </button>
             </li>
           ))}
@@ -229,6 +232,7 @@ export default function Editor() {
             </label>
           </div>
 
+          {tool.kind === "lut" && tool.id !== "shift" && <CurveGraph tool={tool} v={state[tool.id]} />}
           {tool.id === "shift" && (
             <ShiftGraph hist={hist} v={state.shift} onShift={(k, v) => set(tool, k, v)} />
           )}
@@ -236,7 +240,10 @@ export default function Editor() {
           {tool.params.map((p) => (
             <div className="ed-param" key={p.key} style={p.color ? ({ "--acc": p.color } as React.CSSProperties) : undefined}>
               <div className="ed-param-h">
-                <span style={p.color ? { color: p.color } : undefined}>{p.label}</span>
+                <span style={p.color ? { color: p.color } : undefined}>
+                  {p.label}
+                  {p.names && <em className="ed-name"> {p.names[state[tool.id][p.key]]}</em>}
+                </span>
                 <input
                   type="number"
                   min={p.min}
@@ -255,10 +262,10 @@ export default function Editor() {
                 onChange={(e) => set(tool, p.key, +e.target.value)}
                 onDoubleClick={() => set(tool, p.key, p.def)}
               />
-              {!p.color && (
+              {p.ends && (
                 <div className="ed-param-ends">
-                  <span>← darken (wraps to white)</span>
-                  <span>brighten (wraps to black) →</span>
+                  <span>{p.ends[0]}</span>
+                  <span>{p.ends[1]}</span>
                 </div>
               )}
             </div>
@@ -356,5 +363,28 @@ function ShiftGraph({ hist, v, onShift }: { hist: number[] | null; v: Record<str
         )}
       </svg>
     </div>
+  );
+}
+
+/** Read-only curve view for LUT tools. */
+function CurveGraph({ tool, v }: { tool: Tool; v: Record<string, number> }) {
+  let d = "";
+  for (let i = 0; i < 256; i++) {
+    const y = Math.max(0, Math.min(1, tool.curve!(i / 255, v))) * 255;
+    d += `${i ? "L" : "M"}${i} ${255 - y} `;
+  }
+  return (
+    <svg className="ed-graph ro" viewBox="-14 -14 283 283">
+      <rect x="-14" y="-14" width="283" height="283" className="g-frame" />
+      <rect x="0" y="0" width="255" height="255" className="g-bg" />
+      {[64, 128, 192].map((g) => (
+        <g key={g} className="g-grid">
+          <line x1={g} y1="0" x2={g} y2="255" />
+          <line x1="0" y1={g} x2="255" y2={g} />
+        </g>
+      ))}
+      <line x1="0" y1="255" x2="255" y2="0" className="g-ident" />
+      <path d={d} className="g-line" />
+    </svg>
   );
 }

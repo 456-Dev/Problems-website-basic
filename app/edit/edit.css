@@ -115,3 +115,10 @@ body:has(.ed-root) .cursor-spotlight { display: none !important; }
   .ed-actions button { padding: 6px 8px; }
   .ed-side { border-left: 0; overflow: visible; }
 }
+
+.ed-graph.ro { cursor: default; }
+.ed-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #ff0; margin-left: 6px; vertical-align: middle; }
+.ed-name { font-style: normal; color: #ff0; margin-left: 4px; }
+.ed-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 4px; max-height: 300px; overflow-y: auto; }
+.ed-tools button { padding: 5px 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-tools .ed-soon { grid-column: 1 / -1; font-size: 12px; }
