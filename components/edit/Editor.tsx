@@ -291,9 +291,8 @@ function ShiftGraph({ hist, shift, onShift }: { hist: number[] | null; shift: nu
   const start = useRef<{ x: number; s: number } | null>(null);
   // y = x − s, in 0..255 coords (SVG y flipped).
   const s = shift;
-  const y = (x: number) => 255 - Math.max(0, Math.min(255, x - s));
-  const xs = [0, ...(s > 0 ? [s] : []), ...(s < 0 ? [255 + s] : []), 255];
-  const line = xs.map((x, i) => `${i ? "L" : "M"}${x} ${y(x)}`).join(" ");
+  // The whole straight line, slid sideways. No flat runs: where it leaves the box, that range is clipped.
+  const line = `M${-400} ${255 - (-400 - s)} L${655} ${255 - (655 - s)}`;
   const histPath = hist
     ? "M0 255 " + hist.map((h, i) => `L${i} ${255 - h * 200}`).join(" ") + " L255 255 Z"
     : "";
@@ -327,10 +326,10 @@ function ShiftGraph({ hist, shift, onShift }: { hist: number[] | null; shift: nu
       {s > 0 && <rect x="0" y="0" width={s} height="255" className="g-clip-lo" />}
       {s < 0 && <rect x={255 + s} y="0" width={-s} height="255" className="g-clip-hi" />}
       <line x1="0" y1="255" x2="255" y2="0" className="g-ident" />
-      <path d={line} className="g-line" />
-      {xs.slice(1, -1).map((x) => (
-        <circle key={x} cx={x} cy={y(x)} r="5" className="g-knee" />
-      ))}
+      <defs>
+        <clipPath id="gbox"><rect x="0" y="0" width="255" height="255" /></clipPath>
+      </defs>
+      <path d={line} className="g-line" clipPath="url(#gbox)" />
     </svg>
   );
 }
