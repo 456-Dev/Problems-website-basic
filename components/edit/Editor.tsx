@@ -255,8 +255,8 @@ export default function Editor() {
                 onDoubleClick={() => set(tool, p.key, p.def)}
               />
               <div className="ed-param-ends">
-                <span>← clip highs</span>
-                <span>clip lows →</span>
+                <span>← clip lows</span>
+                <span>clip highs →</span>
               </div>
             </div>
           ))}
@@ -292,7 +292,7 @@ function ShiftGraph({ hist, shift, onShift }: { hist: number[] | null; shift: nu
   // y = x − s, in 0..255 coords (SVG y flipped).
   const s = shift;
   // The whole straight line, slid sideways. No flat runs: where it leaves the box, that range is clipped.
-  const line = `M${-400} ${255 - (-400 - s)} L${655} ${255 - (655 - s)}`;
+  const line = `M${-400} ${255 - (-400 + s)} L${655} ${255 - (655 + s)}`;
   const histPath = hist
     ? "M0 255 " + hist.map((h, i) => `L${i} ${255 - h * 200}`).join(" ") + " L255 255 Z"
     : "";
@@ -323,8 +323,8 @@ function ShiftGraph({ hist, shift, onShift }: { hist: number[] | null; shift: nu
         </g>
       ))}
       {histPath && <path d={histPath} className="g-hist" />}
-      {s > 0 && <rect x="0" y="0" width={s} height="255" className="g-clip-lo" />}
-      {s < 0 && <rect x={255 + s} y="0" width={-s} height="255" className="g-clip-hi" />}
+      {s < 0 && <rect x="0" y="0" width={-s} height="255" className="g-clip-lo" />}
+      {s > 0 && <rect x={255 - s} y="0" width={s} height="255" className="g-clip-hi" />}
       <line x1="0" y1="255" x2="255" y2="0" className="g-ident" />
       <defs>
         <clipPath id="gbox"><rect x="0" y="0" width="255" height="255" /></clipPath>
