@@ -12,7 +12,6 @@ const LEAVES: [number, number][] = [[0, 0], [1, 2], [3, 4], [5, 6], [7, 8], [9, 
 
 export default function Room({ works, faces, tagline }: { works: Work[]; faces: Tile[]; tagline: string }) {
   const room = useRef<HTMLDivElement>(null);
-  const [lit, setLit] = useState(0);          // how many lights are on (power-up sequence)
   const [hot, setHot] = useState<string | null>(null);
   const [open, setOpen] = useState(false);   // book fanned open by a click
   const [shown, setShown] = useState<number[]>(() => Array.from({ length: 25 }, (_, k) => k % faces.length));
@@ -33,24 +32,13 @@ export default function Room({ works, faces, tagline }: { works: Work[]; faces: 
     return () => clearInterval(t);
   }, [faces.length]);
 
-  // lights clunk on one by one
-  useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) { setLit(works.length); return; }
-    const ts = works.map((_, i) => setTimeout(() => setLit(i + 1), 450 + i * 380));
-    return () => ts.forEach(clearTimeout);
-  }, [works.length]);
-
-  // flashlight follows the pointer; objects lean toward it
+  // objects lean a little toward the pointer
   useEffect(() => {
     const el = room.current; if (!el) return;
     let raf = 0;
     const move = (e: PointerEvent) => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        const r = el.getBoundingClientRect();
-        el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-        el.style.setProperty("--my", `${e.clientY - r.top}px`);
         el.style.setProperty("--tx", `${((e.clientX / window.innerWidth) - 0.5).toFixed(3)}`);
         el.style.setProperty("--ty", `${((e.clientY / window.innerHeight) - 0.5).toFixed(3)}`);
       });
@@ -59,30 +47,17 @@ export default function Room({ works, faces, tagline }: { works: Work[]; faces: 
     return () => window.removeEventListener("pointermove", move);
   }, []);
 
-  // on phones, the piece in the middle of the screen gets the light
-  useEffect(() => {
-    if (!window.matchMedia("(max-width: 820px)").matches) return;
-    const io = new IntersectionObserver((es) => es.forEach((e) => {
-      if (e.isIntersecting) setHot((e.target as HTMLElement).dataset.id || null);
-    }), { rootMargin: "-45% 0px -45% 0px" });
-    document.querySelectorAll(".sr-work").forEach((n) => io.observe(n));
-    return () => io.disconnect();
-  }, []);
-
   return (
-    <div ref={room} className={`sr${hot ? " sr-focus" : ""}`}>
-      <span className="sr-torch" aria-hidden />
+    <div ref={room} className="sr">
       <header className="sr-wall">
         <h1 className="sr-name">456 Solutions</h1>
         <p className="sr-sub">{tagline}</p>
       </header>
 
-      <div className="sr-floor" aria-hidden />
-
       <ol className="sr-works">
         {works.map((w, i) => (
           <li key={w.id} data-id={w.id}
-            className={`sr-work sr-${w.art}${i < lit ? " on" : ""}${hot === w.id ? " hot" : ""}`}
+            className={`sr-work sr-${w.art}${hot === w.id ? " hot" : ""}`}
             onPointerEnter={() => setHot(w.id)}
             onPointerLeave={() => { setHot(null); if (w.art === "book") setOpen(false); }}>
             <a href={w.href} onFocus={() => setHot(w.id)} onBlur={() => setHot(null)}
@@ -91,8 +66,6 @@ export default function Room({ works, faces, tagline }: { works: Work[]; faces: 
                 // the book: first click fans the pages out, second click opens it
                 if (w.art === "book" && !open) { e.preventDefault(); setOpen(true); setHot(w.id); }
               }}>
-              <span className="sr-lamp" aria-hidden />
-              <span className="sr-beam" aria-hidden><i /><i /><i /><i /><i /></span>
               <span className="sr-obj">
                 {w.art === "faces" ? (
                   <span className="sr-facewall">
