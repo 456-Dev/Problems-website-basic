@@ -32,11 +32,11 @@ export const TOOLS: Tool[] = [
     id: "shift",
     name: "Curve Shift",
     blurb:
-      "Slides the straight curve left or right. Right brightens and clips the highlights to white, left darkens and clips the shadows to black. Slope stays 1.",
+      "Slides the straight curve left or right and wraps it around. Right brightens: tones pushed past white start over at black and climb again. Left darkens: tones pushed past black start over at white. Every brightness stays on the line, so a full gradient keeps the same average.",
     kind: "lut",
     params: [{ key: "shift", label: "Shift", min: -255, max: 255, step: 1, def: 0 }],
-    // y = x + s : a horizontal slide of the identity line.
-    curve: (x, p) => x + p.shift / 255,
+    // y = (x + s) mod 256 : the identity line slid sideways, wrapped (sawtooth). No clipping.
+    curve: (x, p) => ((((Math.round(x * 255) + p.shift) % 256) + 256) % 256) / 255,
   },
 ];
 

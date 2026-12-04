@@ -77,15 +77,15 @@ export default function Editor() {
       if (!out.current || out.current.width !== prev.width) out.current = new ImageData(prev.width, prev.height);
       applyLut(prev.data, out.current.data, lut);
       ctx.putImageData(before ? prev : out.current, 0, 0);
-      // clip stats: any channel at the floor / ceiling that wasn't already
+      // average brightness before / after (all channels)
       const s = prev.data, o = out.current.data;
-      let lo = 0, hi = 0;
+      let a = 0, b = 0;
       for (let i = 0; i < o.length; i += 4) {
-        if ((o[i] === 0 && s[i] > 0) || (o[i + 1] === 0 && s[i + 1] > 0) || (o[i + 2] === 0 && s[i + 2] > 0)) lo++;
-        if ((o[i] === 255 && s[i] < 255) || (o[i + 1] === 255 && s[i + 1] < 255) || (o[i + 2] === 255 && s[i + 2] < 255)) hi++;
+        a += s[i] + s[i + 1] + s[i + 2];
+        b += o[i] + o[i + 1] + o[i + 2];
       }
-      const n = o.length / 4;
-      setClip({ lo: (100 * lo) / n, hi: (100 * hi) / n });
+      const n = (o.length / 4) * 3;
+      setClip({ lo: a / n, hi: b / n });
     });
     return () => cancelAnimationFrame(raf);
   }, [img, lut, before]);
@@ -255,8 +255,8 @@ export default function Editor() {
                 onDoubleClick={() => set(tool, p.key, p.def)}
               />
               <div className="ed-param-ends">
-                <span>← clip lows</span>
-                <span>clip highs →</span>
+                <span>← darken (wraps to white)</span>
+                <span>brighten (wraps to black) →</span>
               </div>
             </div>
           ))}
@@ -265,10 +265,7 @@ export default function Editor() {
 
           <div className="ed-clip">
             <span>
-              to black <b>{clip.lo.toFixed(1)}%</b>
-            </span>
-            <span>
-              to white <b>{clip.hi.toFixed(1)}%</b>
+              avg brightness <b>{clip.lo.toFixed(1)}</b> → <b>{clip.hi.toFixed(1)}</b>
             </span>
           </div>
 
@@ -289,10 +286,17 @@ function clampNum(v: number, lo: number, hi: number) {
 function ShiftGraph({ hist, shift, onShift }: { hist: number[] | null; shift: number; onShift: (v: number) => void }) {
   const ref = useRef<SVGSVGElement>(null);
   const start = useRef<{ x: number; s: number } | null>(null);
-  // y = x − s, in 0..255 coords (SVG y flipped).
+  // y = (x + s) mod 256, in 0..255 coords (SVG y flipped). Two pieces with a jump where it wraps.
   const s = shift;
-  // The whole straight line, slid sideways. No flat runs: where it leaves the box, that range is clipped.
-  const line = `M${-400} ${255 - (-400 + s)} L${655} ${255 - (655 + s)}`;
+  const t0 = Math.abs(s);
+  const segs: [number, number, number, number][] =
+    s === 0
+      ? [[0, 0, 255, 255]]
+      : s > 0
+      ? [[0, s, 255 - s, 255], [256 - s, 0, 255, s - 1]]
+      : [[0, 256 - t0, t0 - 1, 255], [t0, 0, 255, 255 - t0]];
+  const line = segs.map(([x1, y1, x2, y2]) => `M${x1} ${255 - y1} L${x2} ${255 - y2}`).join(" ");
+  const wrapX = s > 0 ? 255.5 - s : s < 0 ? t0 - 0.5 : null;
   const histPath = hist
     ? "M0 255 " + hist.map((h, i) => `L${i} ${255 - h * 200}`).join(" ") + " L255 255 Z"
     : "";
@@ -323,8 +327,7 @@ function ShiftGraph({ hist, shift, onShift }: { hist: number[] | null; shift: nu
         </g>
       ))}
       {histPath && <path d={histPath} className="g-hist" />}
-      {s < 0 && <rect x="0" y="0" width={-s} height="255" className="g-clip-lo" />}
-      {s > 0 && <rect x={255 - s} y="0" width={s} height="255" className="g-clip-hi" />}
+      {wrapX !== null && <line x1={wrapX} y1="0" x2={wrapX} y2="255" className="g-wrap" />}
       <line x1="0" y1="255" x2="255" y2="0" className="g-ident" />
       <defs>
         <clipPath id="gbox"><rect x="0" y="0" width="255" height="255" /></clipPath>

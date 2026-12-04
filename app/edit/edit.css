@@ -79,6 +79,7 @@ body:has(.ed-root) .cursor-spotlight { display: none !important; }
 .g-hist { fill: #4a4a4a; }
 .g-clip-lo { fill: rgba(0, 120, 255, .18); }
 .g-clip-hi { fill: rgba(255, 60, 40, .18); }
+.g-wrap { stroke: #ff0; stroke-width: 1; stroke-dasharray: 2 4; opacity: .5; }
 .g-ident { stroke: #444; stroke-width: 1; stroke-dasharray: 3 4; }
 .g-line { fill: none; stroke: #ff0; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 
