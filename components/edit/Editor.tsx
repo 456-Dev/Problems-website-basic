@@ -295,38 +295,42 @@ function ShiftGraph({ hist, shift, onShift }: { hist: number[] | null; shift: nu
   const xs = [0, ...(s > 0 ? [s] : []), ...(s < 0 ? [255 + s] : []), 255];
   const line = xs.map((x, i) => `${i ? "L" : "M"}${x} ${y(x)}`).join(" ");
   const histPath = hist
-    ? "M0 256 " + hist.map((h, i) => `L${i} ${256 - h * 200}`).join(" ") + " L255 256 Z"
+    ? "M0 255 " + hist.map((h, i) => `L${i} ${255 - h * 200}`).join(" ") + " L255 255 Z"
     : "";
 
   return (
     <svg
       ref={ref}
       className="ed-graph"
-      viewBox="-1 -1 258 258"
+      viewBox="-14 -14 283 283"
       onPointerDown={(e) => {
         (e.target as Element).setPointerCapture?.(e.pointerId);
         start.current = { x: e.clientX, s };
       }}
       onPointerMove={(e) => {
         if (!start.current || !ref.current) return;
-        const k = 256 / ref.current.getBoundingClientRect().width;
+        const k = 283 / ref.current.getBoundingClientRect().width;
         onShift(Math.max(-255, Math.min(255, Math.round(start.current.s + (e.clientX - start.current.x) * k))));
       }}
       onPointerUp={() => (start.current = null)}
       onDoubleClick={() => onShift(0)}
     >
-      <rect x="0" y="0" width="256" height="256" className="g-bg" />
+      <rect x="-14" y="-14" width="283" height="283" className="g-frame" />
+      <rect x="0" y="0" width="255" height="255" className="g-bg" />
       {[64, 128, 192].map((v) => (
         <g key={v} className="g-grid">
-          <line x1={v} y1="0" x2={v} y2="256" />
-          <line x1="0" y1={v} x2="256" y2={v} />
+          <line x1={v} y1="0" x2={v} y2="255" />
+          <line x1="0" y1={v} x2="255" y2={v} />
         </g>
       ))}
       {histPath && <path d={histPath} className="g-hist" />}
-      {s > 0 && <rect x="0" y="0" width={s} height="256" className="g-clip-lo" />}
-      {s < 0 && <rect x={256 + s} y="0" width={-s} height="256" className="g-clip-hi" />}
-      <line x1="0" y1="256" x2="256" y2="0" className="g-ident" />
+      {s > 0 && <rect x="0" y="0" width={s} height="255" className="g-clip-lo" />}
+      {s < 0 && <rect x={255 + s} y="0" width={-s} height="255" className="g-clip-hi" />}
+      <line x1="0" y1="255" x2="255" y2="0" className="g-ident" />
       <path d={line} className="g-line" />
+      {xs.slice(1, -1).map((x) => (
+        <circle key={x} cx={x} cy={y(x)} r="5" className="g-knee" />
+      ))}
     </svg>
   );
 }
