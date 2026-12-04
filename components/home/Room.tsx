@@ -3,14 +3,18 @@ import { useEffect, useRef, useState } from "react";
 
 export type Work = {
   id: string; href: string; kind: string; year: string; title: string; line: string; go: string;
-  art: "print" | "faces" | "poster" | "book"; img?: string; pos?: string;
+  art: "print" | "green" | "faces" | "poster" | "book"; img?: string; pos?: string;
 };
 type Tile = { backgroundImage: string; backgroundSize: string; backgroundPosition: string };
+
+// book leaves: [front page, back page]; leaf 0 = the cover (its back is the endpaper)
+const LEAVES: [number, number][] = [[0, 0], [1, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 1]];
 
 export default function Room({ works, faces, tagline }: { works: Work[]; faces: Tile[]; tagline: string }) {
   const room = useRef<HTMLDivElement>(null);
   const [lit, setLit] = useState(0);          // how many lights are on (power-up sequence)
   const [hot, setHot] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);   // book fanned open by a click
   const [shown, setShown] = useState<number[]>(() => Array.from({ length: 25 }, (_, k) => k % faces.length));
   const [flip, setFlip] = useState(-1);
 
@@ -79,8 +83,14 @@ export default function Room({ works, faces, tagline }: { works: Work[]; faces: 
         {works.map((w, i) => (
           <li key={w.id} data-id={w.id}
             className={`sr-work sr-${w.art}${i < lit ? " on" : ""}${hot === w.id ? " hot" : ""}`}
-            onPointerEnter={() => setHot(w.id)} onPointerLeave={() => setHot(null)}>
-            <a href={w.href} onFocus={() => setHot(w.id)} onBlur={() => setHot(null)}>
+            onPointerEnter={() => setHot(w.id)}
+            onPointerLeave={() => { setHot(null); if (w.art === "book") setOpen(false); }}>
+            <a href={w.href} onFocus={() => setHot(w.id)} onBlur={() => setHot(null)}
+              className={w.art === "book" && open ? "open" : undefined}
+              onClick={(e) => {
+                // the book: first click fans the pages out, second click opens it
+                if (w.art === "book" && !open) { e.preventDefault(); setOpen(true); setHot(w.id); }
+              }}>
               <span className="sr-lamp" aria-hidden />
               <span className="sr-beam" aria-hidden><i /><i /><i /><i /><i /></span>
               <span className="sr-obj">
@@ -89,6 +99,24 @@ export default function Room({ works, faces, tagline }: { works: Work[]; faces: 
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img className="sr-qtdlogo" src="/logo.png" alt="Question The Day" />
                     <span className="sr-grid">{shown.map((f, k) => <i key={k} style={faces[f]} className={k === flip ? "fl" : undefined} />)}</span>
+                  </span>
+                ) : w.art === "green" ? (
+                  <span className="sr-green">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={w.img} alt="" />
+                    <span className="sr-gtitle">The Nepal Problem Solver Report</span>
+                  </span>
+                ) : w.art === "book" ? (
+                  <span className="sr-bk" aria-hidden>
+                    <span className="sr-bk-base" style={{ backgroundImage: "url(/assets/board/pages/p12.webp)" }} />
+                    {LEAVES.map(([f, b], k) => (
+                      <span key={k} className={k === 0 ? "sr-leaf sr-c" : "sr-leaf"} style={{ ["--k" as string]: k, ["--n" as string]: LEAVES.length, zIndex: LEAVES.length - k }}>
+                        {k === 0
+                          ? <span className="sr-face sr-front sr-cover" style={{ backgroundImage: `url(${w.img})` }} />
+                          : <span className="sr-face sr-front" style={{ backgroundImage: `url(/assets/board/pages/p${f}.webp)` }} />}
+                        <span className="sr-face sr-back" style={{ backgroundImage: b ? `url(/assets/board/pages/p${b}.webp)` : undefined }} />
+                      </span>
+                    ))}
                   </span>
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element

@@ -38,7 +38,7 @@ const tile = (i: number) => ({
 
 const works: Work[] = [
   { id: "nepal", href: "/nepal", kind: "Report", year: "2026", title: "The Nepal Problem Solver Report",
-    line: "30 minutes in Nepal, after the Gen Z protests.", go: "Watch the report", art: "print", img: "/assets/board/nepal.jpg", pos: "62% 30%" },
+    line: "30 minutes in Nepal, after the Gen Z protests.", go: "Watch the report", art: "green", img: "/assets/board/nepal.jpg", pos: "62% 30%" },
   { id: "qtd", href: "/qtd/", kind: "Series", year: "2025–26", title: "Question The Day",
     line: `One question, asked to strangers on the street. ${eps.length} episodes, ${strangers.toLocaleString("en-US")} people, ${countries} countries.`,
     go: "Pick a question", art: "faces" },

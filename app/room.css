@@ -84,15 +84,39 @@ body:has(.sr)::before, body:has(.sr)::after { display: none !important; }
 .sr-work.on.sr-poster .sr-obj { box-shadow: 0 0 0 1px #000, 0 0 40px -6px #fff1d055, 0 34px 50px -12px #000; }
 
 /* The book: a real 3D book (cover, spine, page block), standing on a plinth */
-.sr-book .sr-obj { width: min(78%, 200px); box-shadow: none; transform-style: preserve-3d;
-  transform: perspective(900px) rotateY(calc(-22deg + var(--tx) * 10deg)) rotateX(calc(var(--ty) * -4deg)); }
-.sr-book .sr-obj img { border-radius: 1px 4px 4px 1px; box-shadow: inset 5px 0 6px -3px #0007, 0 34px 50px -12px #000; position: relative; z-index: 1; }
-.sr-book .sr-obj::before { content: ""; position: absolute; top: 2px; bottom: 2px; right: -1px; width: 22px; z-index: 0;
-  transform-origin: 0 50%; transform: translateX(100%) rotateY(90deg) translateX(-100%);
-  background: repeating-linear-gradient(#f1ece0 0 1px, #d9d2c2 1px 2px); }
-.sr-work.hot.sr-book .sr-obj { transform: perspective(900px) translateY(-8px) rotateY(calc(-8deg + var(--tx) * 12deg)); }
-.sr-book > a::after { content: ""; position: absolute; left: 50%; bottom: 182px; width: min(72%, 230px); height: 14px;
-  transform: translateX(-50%); background: linear-gradient(#2a2520, #14110e); border-top: 1px solid #4a4136; border-radius: 2px; }
+/* The book: a real hardcover; hover = it cracks open, click = every page fans out */
+.sr-book .sr-obj { width: min(78%, 200px); box-shadow: none; overflow: visible;
+  transform: perspective(900px) rotateY(calc(-14deg + var(--tx) * 8deg)) rotateX(calc(var(--ty) * -4deg)); }
+.sr-book .sr-obj::after { display: none; }
+.sr-bk { position: relative; display: block; aspect-ratio: 852 / 992; perspective: 1400px; transform-style: preserve-3d; }
+.sr-bk-base { position: absolute; inset: 0; border-radius: 1px 4px 4px 1px; background: #efe9dc center / 88% no-repeat;
+  box-shadow: 0 34px 50px -12px #000, inset 0 0 0 1px #0002, 6px 6px 0 -1px #d9d2c4; }
+.sr-leaf { position: absolute; inset: 0; transform-style: preserve-3d; transform-origin: 0 50%;
+  transform: rotateY(0deg) translateZ(calc((var(--n) - var(--k)) * .6px));
+  transition: transform .7s cubic-bezier(.2,.75,.2,1); transition-delay: calc(var(--k) * 35ms); }
+.sr-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background: #f4efe4 center / 86% no-repeat; border-radius: 1px 4px 4px 1px; box-shadow: inset 0 0 0 1px #0001; }
+.sr-face.sr-front { box-shadow: inset 8px 0 10px -8px #0005, inset 0 0 0 1px #0001; }
+.sr-face.sr-back { transform: rotateY(180deg); box-shadow: inset -8px 0 10px -8px #0005, inset 0 0 0 1px #0001; }
+.sr-face.sr-cover { background-size: cover; box-shadow: inset 5px 0 6px -3px #0007; }
+.sr-leaf.sr-c .sr-back { background-color: #1b1b1b; }
+/* hover: the cover lifts and the first pages ruffle */
+.sr-work.hot.sr-book .sr-leaf.sr-c { transform: rotateY(-58deg) translateZ(4px); }
+.sr-work.hot.sr-book .sr-leaf:not(.sr-c) { transform: rotateY(calc(var(--k) * -3deg - 4deg)) translateZ(calc((var(--n) - var(--k)) * .6px)); }
+/* click: full fan, cover all the way open, pages spread from left to right */
+.sr-work.sr-book > a.open .sr-leaf.sr-leaf { transform: rotateY(calc(-172deg + var(--k) * (150deg / var(--n)))) translateZ(calc(var(--k) * .6px)); }
+.sr-book > a.open .sr-obj { transform: perspective(900px) translateY(-10px) translateX(22%) rotateX(18deg) rotateY(0deg) scale(1.02); }
+.sr-book > a.open .sr-go::after { content: " · click again"; color: #8a806f; }
+
+/* Nepal: the video's own look, a hot green frame with the heavy black title bar */
+@font-face { font-family: SrPop; src: url(/assets/board/poppins800.woff2) format("woff2"); font-weight: 800; font-display: block; }
+.sr-green .sr-obj, .sr-green .sr-obj > .sr-green { container-type: inline-size; }
+.sr-green .sr-obj { width: min(100%, 430px); box-shadow: 0 0 0 1px #000, 0 34px 50px -12px #000; }
+.sr-work.on.sr-green .sr-obj { box-shadow: 0 0 0 1px #000, 0 0 60px -12px #00ff2a66, 0 34px 50px -12px #000; }
+span.sr-green { display: block; background: #00ff00; padding: 3% 3% 0; }
+span.sr-green img { display: block; width: 100%; height: auto; box-shadow: 0 0 0 1px #0004; }
+.sr-gtitle { display: block; padding: 1.6% 0 2.2%; text-align: center; white-space: nowrap;
+  font: 800 5.55cqw/1.05 SrPop, "Poppins", "Arial Black", sans-serif; letter-spacing: -.01em; color: #000; }
 
 /* Question The Day: lit face wall */
 .sr-faces .sr-obj { width: min(100%, 300px); }
@@ -149,8 +173,8 @@ body:has(.sr)::before, body:has(.sr)::after { display: none !important; }
   .sr-work { height: auto; }
   .sr-work > a { padding-top: 90px; }
   .sr-beam { width: 110%; height: calc(100% - 120px); }
-  .sr-print .sr-obj { width: 80vw; } .sr-poster .sr-obj { width: 72vw; } .sr-book .sr-obj { width: 52vw; } .sr-faces .sr-obj { width: 80vw; }
-  .sr-book > a::after { display: none; }
+  .sr-print .sr-obj { width: 80vw; } .sr-green .sr-obj { width: 88vw; } .sr-poster .sr-obj { width: 72vw; } .sr-book .sr-obj { width: 52vw; } .sr-faces .sr-obj { width: 80vw; }
+  .sr-work.sr-book > a.open .sr-obj { transform: translateX(42%) scale(.8) rotateX(14deg); }
   .sr-obj { transform: none; }
   .sr .sr-qtdlogo { right: -8px; top: -26px; width: 50px !important; height: 50px !important; }
   .sr-plaque { height: auto; padding-bottom: 10px; }
