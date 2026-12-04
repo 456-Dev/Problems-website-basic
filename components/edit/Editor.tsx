@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TOOLS, TOTAL_TOOLS, defaults, buildLut, applyLut, type Tool } from "./tools";
+import type React from "react";
+import { TOOLS, TOTAL_TOOLS, defaults, buildLut, applyLut, wrap, type Tool } from "./tools";
 
 const PREVIEW_MAX = 2048;
 
@@ -229,13 +230,13 @@ export default function Editor() {
           </div>
 
           {tool.id === "shift" && (
-            <ShiftGraph hist={hist} shift={state.shift.shift} onShift={(v) => set(tool, "shift", v)} />
+            <ShiftGraph hist={hist} v={state.shift} onShift={(k, v) => set(tool, k, v)} />
           )}
 
           {tool.params.map((p) => (
-            <div className="ed-param" key={p.key}>
+            <div className="ed-param" key={p.key} style={p.color ? ({ "--acc": p.color } as React.CSSProperties) : undefined}>
               <div className="ed-param-h">
-                <span>{p.label}</span>
+                <span style={p.color ? { color: p.color } : undefined}>{p.label}</span>
                 <input
                   type="number"
                   min={p.min}
@@ -254,10 +255,12 @@ export default function Editor() {
                 onChange={(e) => set(tool, p.key, +e.target.value)}
                 onDoubleClick={() => set(tool, p.key, p.def)}
               />
-              <div className="ed-param-ends">
-                <span>← darken (wraps to white)</span>
-                <span>brighten (wraps to black) →</span>
-              </div>
+              {!p.color && (
+                <div className="ed-param-ends">
+                  <span>← darken (wraps to white)</span>
+                  <span>brighten (wraps to black) →</span>
+                </div>
+              )}
             </div>
           ))}
 
@@ -282,57 +285,76 @@ function clampNum(v: number, lo: number, hi: number) {
   return Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : 0;
 }
 
-/** 256×256 curve view: histogram, the shifted line, and the clipped zones. Drag sideways to slide it. */
-function ShiftGraph({ hist, shift, onShift }: { hist: number[] | null; shift: number; onShift: (v: number) => void }) {
+/** 256×256 curve view: histogram + the wrapped line(s). Drag sideways OR up/down to slide; pick which band the drag moves. */
+const BANDS = [
+  { k: "shift", label: "All", color: "#ff0" },
+  { k: "r", label: "R", color: "#ff4040" },
+  { k: "g", label: "G", color: "#40e040" },
+  { k: "b", label: "B", color: "#4080ff" },
+] as const;
+
+function sawPath(s: number) {
+  s = wrap(s);
+  const segs: [number, number, number, number][] = s === 0 ? [[0, 0, 255, 255]] : [[0, s, 255 - s, 255], [256 - s, 0, 255, s - 1]];
+  return segs.map(([x1, y1, x2, y2]) => `M${x1} ${255 - y1} L${x2} ${255 - y2}`).join(" ");
+}
+
+function ShiftGraph({ hist, v, onShift }: { hist: number[] | null; v: Record<string, number>; onShift: (k: string, v: number) => void }) {
   const ref = useRef<SVGSVGElement>(null);
-  const start = useRef<{ x: number; s: number } | null>(null);
-  // y = (x + s) mod 256, in 0..255 coords (SVG y flipped). Two pieces with a jump where it wraps.
-  const s = shift;
-  const t0 = Math.abs(s);
-  const segs: [number, number, number, number][] =
-    s === 0
-      ? [[0, 0, 255, 255]]
-      : s > 0
-      ? [[0, s, 255 - s, 255], [256 - s, 0, 255, s - 1]]
-      : [[0, 256 - t0, t0 - 1, 255], [t0, 0, 255, 255 - t0]];
-  const line = segs.map(([x1, y1, x2, y2]) => `M${x1} ${255 - y1} L${x2} ${255 - y2}`).join(" ");
-  const wrapX = s > 0 ? 255.5 - s : s < 0 ? t0 - 0.5 : null;
-  const histPath = hist
-    ? "M0 255 " + hist.map((h, i) => `L${i} ${255 - h * 200}`).join(" ") + " L255 255 Z"
-    : "";
+  const [band, setBand] = useState<string>("shift");
+  const start = useRef<{ x: number; y: number; s: number } | null>(null);
+  const tot = { r: v.shift + v.r, g: v.shift + v.g, b: v.shift + v.b };
+  const same = wrap(tot.r) === wrap(tot.g) && wrap(tot.g) === wrap(tot.b);
+  const histPath = hist ? "M0 255 " + hist.map((h, i) => `L${i} ${255 - h * 200}`).join(" ") + " L255 255 Z" : "";
 
   return (
-    <svg
-      ref={ref}
-      className="ed-graph"
-      viewBox="-14 -14 283 283"
-      onPointerDown={(e) => {
-        (e.target as Element).setPointerCapture?.(e.pointerId);
-        start.current = { x: e.clientX, s };
-      }}
-      onPointerMove={(e) => {
-        if (!start.current || !ref.current) return;
-        const k = 283 / ref.current.getBoundingClientRect().width;
-        onShift(Math.max(-255, Math.min(255, Math.round(start.current.s + (e.clientX - start.current.x) * k))));
-      }}
-      onPointerUp={() => (start.current = null)}
-      onDoubleClick={() => onShift(0)}
-    >
-      <rect x="-14" y="-14" width="283" height="283" className="g-frame" />
-      <rect x="0" y="0" width="255" height="255" className="g-bg" />
-      {[64, 128, 192].map((v) => (
-        <g key={v} className="g-grid">
-          <line x1={v} y1="0" x2={v} y2="255" />
-          <line x1="0" y1={v} x2="255" y2={v} />
-        </g>
-      ))}
-      {histPath && <path d={histPath} className="g-hist" />}
-      {wrapX !== null && <line x1={wrapX} y1="0" x2={wrapX} y2="255" className="g-wrap" />}
-      <line x1="0" y1="255" x2="255" y2="0" className="g-ident" />
-      <defs>
-        <clipPath id="gbox"><rect x="0" y="0" width="255" height="255" /></clipPath>
-      </defs>
-      <path d={line} className="g-line" clipPath="url(#gbox)" />
-    </svg>
+    <div className="ed-graph-wrap">
+      <div className="ed-bands">
+        {BANDS.map((b) => (
+          <button key={b.k} className={band === b.k ? "on" : ""} style={{ "--acc": b.color } as React.CSSProperties} onClick={() => setBand(b.k)}>
+            {b.label}
+          </button>
+        ))}
+      </div>
+      <svg
+        ref={ref}
+        className="ed-graph"
+        viewBox="-14 -14 283 283"
+        onPointerDown={(e) => {
+          (e.target as Element).setPointerCapture?.(e.pointerId);
+          start.current = { x: e.clientX, y: e.clientY, s: v[band] };
+        }}
+        onPointerMove={(e) => {
+          if (!start.current || !ref.current) return;
+          const k = 283 / ref.current.getBoundingClientRect().width;
+          // right = brighter, up = brighter (same thing for a wrapped slope-1 line)
+          const d = (e.clientX - start.current.x - (e.clientY - start.current.y)) * k;
+          onShift(band, Math.max(-255, Math.min(255, Math.round(start.current.s + d))));
+        }}
+        onPointerUp={() => (start.current = null)}
+        onDoubleClick={() => onShift(band, 0)}
+      >
+        <rect x="-14" y="-14" width="283" height="283" className="g-frame" />
+        <rect x="0" y="0" width="255" height="255" className="g-bg" />
+        {[64, 128, 192].map((g) => (
+          <g key={g} className="g-grid">
+            <line x1={g} y1="0" x2={g} y2="255" />
+            <line x1="0" y1={g} x2="255" y2={g} />
+          </g>
+        ))}
+        {histPath && <path d={histPath} className="g-hist" />}
+        <line x1="0" y1="255" x2="255" y2="0" className="g-ident" />
+        <defs>
+          <clipPath id="gbox"><rect x="0" y="0" width="255" height="255" /></clipPath>
+        </defs>
+        {same ? (
+          <path d={sawPath(tot.r)} className="g-line" clipPath="url(#gbox)" />
+        ) : (
+          (["r", "g", "b"] as const).map((c) => (
+            <path key={c} d={sawPath(tot[c])} className={`g-line g-${c}`} clipPath="url(#gbox)" />
+          ))
+        )}
+      </svg>
+    </div>
   );
 }

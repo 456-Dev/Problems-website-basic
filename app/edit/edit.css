@@ -71,7 +71,7 @@ body:has(.ed-root) .cursor-spotlight { display: none !important; }
 .ed-toggle { display: flex; gap: 5px; align-items: center; font-weight: 400; color: #aaa; }
 .ed-toggle input { accent-color: #ff0; }
 
-.ed-graph { width: 100%; aspect-ratio: 1; display: block; cursor: ew-resize; touch-action: none; border-radius: 3px; }
+.ed-graph { width: 100%; aspect-ratio: 1; display: block; cursor: move; touch-action: none; border-radius: 3px; }
 .g-frame { fill: #0c0c0c; }
 .g-bg { fill: #141414; }
 .g-knee { fill: #ff0; stroke: #0c0c0c; stroke-width: 2; }
@@ -80,6 +80,13 @@ body:has(.ed-root) .cursor-spotlight { display: none !important; }
 .g-clip-lo { fill: rgba(0, 120, 255, .18); }
 .g-clip-hi { fill: rgba(255, 60, 40, .18); }
 .g-wrap { stroke: #ff0; stroke-width: 1; stroke-dasharray: 2 4; opacity: .5; }
+.g-line.g-r { stroke: #ff4040; stroke-width: 2; mix-blend-mode: screen; }
+.g-line.g-g { stroke: #40e040; stroke-width: 2; mix-blend-mode: screen; }
+.g-line.g-b { stroke: #4080ff; stroke-width: 2; mix-blend-mode: screen; }
+.ed-bands { display: flex; gap: 4px; margin-bottom: 6px; }
+.ed-bands button { flex: 1; background: #1a1a1a; border: 1px solid #333; border-radius: 3px; padding: 4px 0; color: var(--acc); font-weight: 700; }
+.ed-bands button.on { background: #2c2c2c; border-color: var(--acc); }
+.ed-param[style] input[type="range"] { accent-color: var(--acc); }
 .g-ident { stroke: #444; stroke-width: 1; stroke-dasharray: 3 4; }
 .g-line { fill: none; stroke: #ff0; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 
