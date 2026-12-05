@@ -26,6 +26,7 @@ const day = (d: string) => d.replace(/\s*\d{4}$/, "");
 
 export default function RoadRail() {
   const [vy, setVy] = useState(12);              // the van's row on the strip
+  const [prog, setProg] = useState(0);           // 0..1 through the trip, for the bar under LA
   const van = useRef(12);
   const [pan, setPan] = useState({ y: 0, s: 4 });   // map offset (css px) and pixel scale
   const [seq, setSeq] = useState(-1);               // the crash sequence: -1 = off, else 0..1 through it
@@ -161,6 +162,7 @@ export default function RoadRail() {
       const r = sc.getBoundingClientRect(), s = b.clientWidth / W;
       const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight)));
       van.current = vanAt(p);
+      setProg(p);
       const hd = holdAt(p);
       seqU.current = hd && hd.i === SEQ.hold ? hd.u : -1;
       setSeq(seqU.current); setHold(hd); holdR.current = hd;
@@ -196,6 +198,7 @@ export default function RoadRail() {
     <section className="oqa-trek" id="trip" ref={sec} aria-label="The road trip, LA to NYC" style={{ height: `${Math.round((HT / 128) * 52)}vh` }}>
       <div className="oqa-road-col">
         <p className="oqa-road-end">LA</p>
+        <div className="oqa-road-prog" aria-hidden><i style={{ width: `${(prog * 100).toFixed(1)}%` }} /></div>
         <div className="oqa-strip" ref={box}
           onPointerDown={(e) => { if (e.pointerType !== "mouse") return; drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); jump(e.clientY); }}
           onPointerMove={(e) => { if (drag.current) jump(e.clientY); }}
@@ -227,7 +230,11 @@ export default function RoadRail() {
           <button type="button" className={`oqa-music${music ? " on" : ""}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => dispatchEvent(new Event("oqa-music"))}
             aria-label={music ? "Pause the music" : "Play the music"}>{music ? "♫ ON ❚❚" : "♫ MUSIC ▶"}</button>
         </div>
-        <p className="oqa-road-end">STATEN ISLAND</p>
+        <p className="oqa-road-end oqa-road-last">
+          <span>STATEN ISLAND</span>
+          <a className="oqa-skip" href="#watch" onClick={(e) => { e.preventDefault(); document.getElementById("watch")?.scrollIntoView(); }}>
+            {prog > 0.97 ? "THE FILM ↓" : "SKIP ↓"}</a>
+        </p>
       </div>
     </section>
   );

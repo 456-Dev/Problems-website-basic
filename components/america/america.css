@@ -59,7 +59,20 @@
   background: #ffd23f; border: 2px solid #000; box-shadow: 3px 3px 0 #000; padding: 8px 10px; cursor: pointer; animation: oqa-beat 1.2s ease-in-out infinite; }
 .oqa .oqa-music.on { animation: none; background: #fff; }
 @keyframes oqa-beat { 50% { transform: scale(1.08); } }
-.oqa .oqa-music-fixed { position: fixed; left: 12px; right: auto; bottom: 12px; z-index: 50; }
+.oqa .oqa-music-fixed { position: fixed; left: 12px; right: auto; bottom: 12px; z-index: 50; transition: opacity .25s, transform .25s; }
+.oqa .oqa-music-fixed.hide { opacity: 0; pointer-events: none; transform: translateY(12px); animation: none; }
+/* ♫ in the top bar */
+.oqa-top-r { display: flex; align-items: center; gap: 16px; }
+.oqa .oqa-music-top { font-family: var(--oqa-pixel), monospace; font-size: 10px; line-height: 1; color: #000; background: #ffd23f; border: 2px solid #000;
+  box-shadow: 2px 2px 0 #000; padding: 6px 8px; cursor: pointer; }
+.oqa .oqa-music-top.on { background: #fff; }
+/* how far along the trip you are, and a way out of it */
+.oqa-road-prog { height: 4px; margin: 0 0 6px; background: #2a2a2a; }
+.oqa-road-prog i { display: block; height: 100%; background: #ffd23f; }
+.oqa-road-last { position: relative; }
+.oqa .oqa-skip { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-family: var(--oqa-pixel), monospace; font-size: 10px;
+  color: #ffd23f; text-decoration: none; padding: 10px 4px; }
+.oqa .oqa-skip:hover { color: #fff; }
 .oqa-dusk { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
   background: linear-gradient(#5a1a40 0%, #c8502a 45%, #ff9a4a 70%, #ffd8a0 100%); }
 /* the crash sequence through the Trade Winds: full frame, a white flash on every cut */

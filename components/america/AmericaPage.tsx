@@ -1,7 +1,7 @@
 "use client";
 
 import RoadRail from "./RoadRail";
-import Chip from "./Chip";
+import Chip, { MusicTop } from "./Chip";
 import { Ask, Flip, Happy } from "./Icons";
 import { VIDEO_ID, questions } from "@/lib/america";
 
@@ -21,7 +21,10 @@ export default function AmericaPage() {
       <Chip />
       <header className="oqa-top">
         <a href="/">456 Solutions</a>
-        <a href={WATCH} target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+        <span className="oqa-top-r">
+          <MusicTop />
+          <a href={WATCH} target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+        </span>
       </header>
 
       {/* ---------------- hero ---------------- */}
@@ -90,7 +93,7 @@ export default function AmericaPage() {
       <RoadRail />
 
       {/* ---------------- the very bottom: promote the movie ---------------- */}
-      <section className="oqa-promo" aria-label="Watch One Question for America">
+      <section className="oqa-promo" id="watch" aria-label="Watch One Question for America">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <a href="#film"><img src="/assets/america/film/poster-wall.jpg" alt="One Question for America — poster" /></a>
         <div>

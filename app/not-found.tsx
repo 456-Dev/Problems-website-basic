@@ -19,6 +19,8 @@ export default function NotFound() {
           Go Home
         </Link>
       </div>
+      {/* /america/ → /america: the static host only knows the page without the trailing slash */}
+      <script dangerouslySetInnerHTML={{ __html: "(function(){var p=location.pathname;if(p.length>1&&p.slice(-1)==='/'){location.replace(p.replace(/\\/+$/,'')+location.search+location.hash)}})()" }} />
     </div>
   );
 }
