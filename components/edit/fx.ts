@@ -325,3 +325,306 @@ export function slit(img: ImageData, p: P) {
       d[i] = src[j]; d[i + 1] = src[j + 1]; d[i + 2] = src[j + 2];
     }
 }
+
+// ───────────── 019–035: photo basics, color, and checking tools ─────────────
+
+/** sRGB 8-bit → linear 0..1 (table) and linear → sRGB 0..255. */
+export const LIN = (() => {
+  const t = new Float32Array(256);
+  for (let i = 0; i < 256; i++) {
+    const c = i / 255;
+    t[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  }
+  return t;
+})();
+export const enc = (v: number) => {
+  v = Math.max(0, Math.min(1, v));
+  return 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+};
+const lin = (v: number) => {
+  const c = Math.max(0, Math.min(255, v)) / 255;
+  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+};
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/** Planck blackbody white (linear sRGB, normalized to luminance 1). */
+function blackbody(K: number): [number, number, number] {
+  // Integrate Planck × CIE 1931 2° (Wyman 2013 multi-lobe fit), then XYZ → linear sRGB.
+  const g = (x: number, m: number, a: number, b: number) => { const t = (x - m) * (x < m ? a : b); return Math.exp(-0.5 * t * t); };
+  let X = 0, Y = 0, Z = 0;
+  for (let l = 380; l <= 780; l += 5) {
+    const lm = l * 1e-9;
+    const B = 1 / (Math.pow(lm, 5) * (Math.exp(1.4388e-2 / (lm * K)) - 1));
+    X += B * (1.056 * g(l, 599.8, 0.0264, 0.0323) + 0.362 * g(l, 442.0, 0.0624, 0.0374) - 0.065 * g(l, 501.1, 0.049, 0.0382));
+    Y += B * (0.821 * g(l, 568.8, 0.0213, 0.0247) + 0.286 * g(l, 530.9, 0.0613, 0.0322));
+    Z += B * (1.217 * g(l, 437.0, 0.0845, 0.0278) + 0.681 * g(l, 459.0, 0.0385, 0.0725));
+  }
+  X /= Y; Z /= Y; Y = 1;
+  return [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.204 * Y + 1.057 * Z];
+}
+
+function gains(img: ImageData, gr: number, gg: number, gb: number) {
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = enc(LIN[d[i]] * gr);
+    d[i + 1] = enc(LIN[d[i + 1]] * gg);
+    d[i + 2] = enc(LIN[d[i + 2]] * gb);
+  }
+}
+
+export function wb(img: ImageData, p: P) {
+  // "The light was K": neutralize a K-kelvin light, so low K = cooler result, high K = warmer.
+  const ref = blackbody(6504), src = blackbody(p.k);
+  let r = ref[0] / src[0], g = ref[1] / src[1], b = ref[2] / src[2];
+  g *= Math.pow(2, -p.tint / 200);
+  const Ly = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  gains(img, r / Ly, g / Ly, b / Ly);
+}
+
+export function autogray(img: ImageData, p: P) {
+  // Gray world on the midtones only (skip near-black and clipped pixels), done in linear light.
+  const d = img.data;
+  let R = 0, G = 0, B = 0, n = 0;
+  const step = Math.max(4, Math.floor(d.length / 4 / 200000)) * 4;
+  for (let i = 0; i < d.length; i += step) {
+    const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+    if (mx > 245 || mn < 12) continue;
+    R += LIN[d[i]]; G += LIN[d[i + 1]]; B += LIN[d[i + 2]]; n++;
+  }
+  if (!n || !R || !G || !B) return;
+  const t = p.amount / 100, m = (R + G + B) / 3;
+  const gr = mix(1, m / R, t), gg = mix(1, m / G, t), gb = mix(1, m / B, t);
+  const Ly = 0.2126 * gr + 0.7152 * gg + 0.0722 * gb;
+  gains(img, gr / Ly, gg / Ly, gb / Ly);
+}
+
+export function satvib(img: ImageData, p: P) {
+  const s = p.sat / 100, v = p.vib / 100;
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    const sat = mx ? (mx - mn) / mx : 0;
+    // Vibrance pushes dull colors more than strong ones and goes easy on skin (reds/oranges).
+    const skin = r > g && g > b ? 0.5 : 1;
+    let k = 1 + s + v * (1 - sat) * skin;
+    if (k > 1) {
+      // don't push a channel past 0/255: cap k so the color stays in gamut
+      const lim = Math.min(...[r, g, b].map((c) => (c > L ? (255 - L) / (c - L) : c < L ? L / (L - c) : Infinity)));
+      k = Math.min(k, Math.max(1, lim));
+    }
+    d[i] = L + (r - L) * k;
+    d[i + 1] = L + (g - L) * k;
+    d[i + 2] = L + (b - L) * k;
+  }
+}
+
+/** Luminance (linear) plane + its blur. */
+function lumPlane(img: ImageData) {
+  const d = img.data, m = new Float32Array(img.width * img.height);
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) m[j] = 0.2126 * LIN[d[i]] + 0.7152 * LIN[d[i + 1]] + 0.0722 * LIN[d[i + 2]];
+  return m;
+}
+
+export function tones(img: ImageData, p: P, s: number) {
+  // Local exposure from a blurred "base" layer, so recovery follows areas, not single pixels (no flat look).
+  const { width: w, height: h, data: d } = img;
+  const L = lumPlane(img);
+  const base = blur1(Float32Array.from(L, (v) => Math.pow(v, 1 / 2.2)), w, h, Math.max(2, Math.round((p.radius * s) / 1.7)));
+  const hi = p.hi / 100, sh = p.sh / 100;
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+    const B = clamp01(base[j]);
+    const ws = Math.pow(1 - B, 2.5), wh = Math.pow(B, 2.5);
+    const g = Math.pow(2, sh * ws * 2.2 + hi * wh * 1.8);
+    if (g === 1) continue;
+    d[i] = enc(LIN[d[i]] * g); d[i + 1] = enc(LIN[d[i + 1]] * g); d[i + 2] = enc(LIN[d[i + 2]] * g);
+  }
+}
+
+function localContrast(img: ImageData, amount: number, r: number, midOnly: boolean) {
+  const { width: w, height: h, data: d } = img;
+  const L = new Float32Array(w * h);
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) L[j] = lum(d, i);
+  const bl = blur1(Float32Array.from(L), w, h, Math.max(1, r), midOnly ? 3 : 2);
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+    const x = L[j] / 255;
+    const wgt = midOnly ? 4 * x * (1 - x) : 1;
+    const add = (L[j] - bl[j]) * amount * wgt;
+    d[i] += add; d[i + 1] += add; d[i + 2] += add;
+  }
+}
+
+export function clarity(img: ImageData, p: P, s: number) {
+  localContrast(img, (p.amount / 100) * 1.2, Math.round(18 * s), true);
+}
+
+export function sharpen(img: ImageData, p: P, s: number) {
+  localContrast(img, (p.amount / 100) * 1.5, Math.max(1, Math.round(p.radius * Math.max(1, s))), false);
+}
+
+export function dehaze(img: ImageData, p: P, s: number) {
+  // Dark-channel prior (He et al. 2009), soft version: blur instead of a min filter.
+  const { width: w, height: h, data: d } = img;
+  const dark = new Float32Array(w * h);
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) dark[j] = Math.min(d[i], d[i + 1], d[i + 2]) / 255;
+  // Airlight = average color of the haziest 0.2% (highest dark channel).
+  const sorted = Float32Array.from(dark).sort();
+  const cut = sorted[Math.floor(sorted.length * 0.998)];
+  let A = [0, 0, 0], n = 0;
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) if (dark[j] >= cut) { A[0] += d[i]; A[1] += d[i + 1]; A[2] += d[i + 2]; n++; }
+  A = A.map((v) => Math.max(1, v / Math.max(1, n)));
+  const t = p.amount / 100;
+  if (t < 0) {
+    for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) d[i + c] = mix(d[i + c], A[c], -t * 0.6);
+    return;
+  }
+  const Am = (A[0] + A[1] + A[2]) / 3 / 255;
+  const db = blur1(dark, w, h, Math.max(2, Math.round(12 * s)));
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+    const tr = Math.max(0.2, 1 - 0.95 * t * (db[j] / Am));
+    for (let c = 0; c < 3; c++) d[i + c] = (d[i + c] - A[c]) / tr + A[c];
+  }
+}
+
+export function grad(img: ImageData, p: P) {
+  // Graduated ND filter: darkens (in stops, linear light) from one side, soft edge.
+  const { width: w, height: h, data: d } = img;
+  const a = (p.angle * Math.PI) / 180, ux = Math.sin(a), uy = -Math.cos(a); // 0° = dark at top
+  const half = (Math.abs(ux) * w + Math.abs(uy) * h) / 2;
+  const pos = (p.pos / 100) * 2 - 1, soft = Math.max(0.02, p.soft / 100);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const u = ((x - w / 2) * ux + (y - h / 2) * uy) / half; // -1..1, +1 = filter side
+      const f = clamp01((u - pos) / soft + 0.5);
+      const m = f * f * (3 - 2 * f);
+      if (!m) continue;
+      const g = Math.pow(2, -p.stops * m), i = (y * w + x) * 4;
+      d[i] = enc(LIN[d[i]] * g); d[i + 1] = enc(LIN[d[i + 1]] * g); d[i + 2] = enc(LIN[d[i + 2]] * g);
+    }
+}
+
+function hsv(r: number, g: number, b: number): [number, number, number] {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), c = mx - mn;
+  let hh = 0;
+  if (c) hh = mx === r ? ((g - b) / c) % 6 : mx === g ? (b - r) / c + 2 : (r - g) / c + 4;
+  return [(hh * 60 + 360) % 360, mx ? c / mx : 0, mx];
+}
+const hueDist = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+
+export function huewrap(img: ImageData, p: P) {
+  // Rotates hue around the wheel (wraps at 360°) inside a band, keeping each pixel's brightness.
+  const d = img.data, full = p.width >= 180;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const [hh, s] = hsv(r, g, b);
+    if (s < 0.02) continue;
+    let k = 1;
+    if (!full) {
+      const x = hueDist(hh, p.center) / Math.max(1, p.width);
+      k = x >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * x);
+      if (!k) continue;
+    }
+    const a = ((p.shift * k) * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+    // rotate chroma in YIQ, keep Y
+    const Y = 0.299 * r + 0.587 * g + 0.114 * b, I = 0.596 * r - 0.274 * g - 0.322 * b, Q = 0.211 * r - 0.523 * g + 0.312 * b;
+    const I2 = I * ca - Q * sa, Q2 = I * sa + Q * ca;
+    d[i] = Y + 0.956 * I2 + 0.621 * Q2;
+    d[i + 1] = Y - 0.272 * I2 - 0.647 * Q2;
+    d[i + 2] = Y - 1.106 * I2 + 1.703 * Q2;
+  }
+}
+
+export function keep(img: ImageData, p: P) {
+  const d = img.data, t = p.amount / 100;
+  for (let i = 0; i < d.length; i += 4) {
+    const [hh, s] = hsv(d[i], d[i + 1], d[i + 2]);
+    const x = hueDist(hh, p.center) / Math.max(1, p.width);
+    const inBand = x >= 1 ? 0 : (0.5 + 0.5 * Math.cos(Math.PI * x)) * Math.min(1, s * 4);
+    const k = t * (1 - inBand);
+    const L = lum(d, i);
+    d[i] = mix(d[i], L, k); d[i + 1] = mix(d[i + 1], L, k); d[i + 2] = mix(d[i + 2], L, k);
+  }
+}
+
+export function aerochrome(img: ImageData, p: P) {
+  // Color-infrared film: leaves (which glow in IR) come out red, reds go yellow-green, skies stay blue.
+  const d = img.data, t = p.amount / 100;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const ir = Math.min(255, 0.6 * g + 0.25 * r + 0.15 * b + 2.2 * Math.max(0, g - (r + b) / 2));
+    d[i] = mix(r, ir, t);
+    d[i + 1] = mix(g, r, t);
+    d[i + 2] = mix(b, Math.max(g * 0.8, b * 0.9), t);
+  }
+}
+
+export function tilt(img: ImageData, p: P, s: number) {
+  // Fake miniature: sharp band, blur growing away from it, plus a little color pop.
+  const { width: w, height: h, data: d } = img;
+  const r = Math.max(1, Math.round((p.amount / 100) * 14 * s));
+  const ch = [0, 1, 2].map((c) => {
+    const a = new Float32Array(w * h);
+    for (let i = c, j = 0; j < a.length; i += 4, j++) a[j] = d[i];
+    return blur1(a, w, h, r);
+  });
+  const c0 = p.pos / 100, half = (p.band / 100) / 2;
+  for (let y = 0; y < h; y++) {
+    const dist = Math.max(0, Math.abs(y / (h - 1) - c0) - half);
+    const f = clamp01(dist / 0.18);
+    const m = f * f * (3 - 2 * f);
+    for (let x = 0; x < w; x++) {
+      const j = y * w + x, i = j * 4;
+      for (let c = 0; c < 3; c++) d[i + c] = mix(d[i + c], ch[c][j], m);
+    }
+  }
+}
+
+// Ansel Adams zones 0–X as false color (cinema-style): 0 violet … V gray … X white-hot.
+const ZONES: [number, number, number][] = [
+  [40, 0, 70], [20, 20, 150], [0, 90, 200], [0, 160, 170], [60, 150, 60], [128, 128, 128],
+  [230, 140, 160], [240, 210, 0], [255, 140, 0], [255, 40, 0], [255, 255, 255],
+];
+export function zones(img: ImageData, p: P) {
+  const d = img.data, t = p.amount / 100;
+  for (let i = 0; i < d.length; i += 4) {
+    // Zone V = 18% gray (linear); each zone = one stop.
+    const Y = 0.2126 * LIN[d[i]] + 0.7152 * LIN[d[i + 1]] + 0.0722 * LIN[d[i + 2]];
+    const z = Math.max(0, Math.min(10, Math.round(5 + Math.log2(Math.max(1e-6, Y) / 0.18))));
+    const c = ZONES[z];
+    d[i] = mix(d[i], c[0], t); d[i + 1] = mix(d[i + 1], c[1], t); d[i + 2] = mix(d[i + 2], c[2], t);
+  }
+}
+
+export function peaking(img: ImageData, p: P) {
+  // Focus peaking: paints the sharpest edges (Sobel on luminance) so you can see what's in focus.
+  const { width: w, height: h, data: d } = img;
+  const L = new Float32Array(w * h);
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) L[j] = lum(d, i);
+  const col = ([[255, 30, 30], [255, 230, 0], [0, 230, 255]] as const)[p.color] || [255, 30, 30];
+  const thr = 260 - p.amount * 2.2;
+  const hit = new Uint8Array(w * h);
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const j = y * w + x;
+      const gx = L[j - w + 1] + 2 * L[j + 1] + L[j + w + 1] - L[j - w - 1] - 2 * L[j - 1] - L[j + w - 1];
+      const gy = L[j + w - 1] + 2 * L[j + w] + L[j + w + 1] - L[j - w - 1] - 2 * L[j - w] - L[j - w + 1];
+      if (Math.hypot(gx, gy) > thr) hit[j] = 1;
+    }
+  for (let j = 0; j < hit.length; j++) if (hit[j]) { const i = j * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; }
+}
+
+export function zebra(img: ImageData, p: P, s: number) {
+  // Diagonal stripes on everything at or above the level (% of white), like a video camera.
+  if (p.level < 50) return;
+  const { width: w, height: h, data: d } = img;
+  const thr = (p.level / 100) * 255, per = Math.max(4, Math.round(8 * Math.max(1, s)));
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (Math.max(d[i], d[i + 1], d[i + 2]) < thr) continue;
+      const on = ((x + y) % per) < per / 2;
+      const v = on ? 0 : 255;
+      d[i] = v; d[i + 1] = v; d[i + 2] = v;
+    }
+}

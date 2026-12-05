@@ -38,6 +38,10 @@ export type Tool = {
   curveCh?: (x: number, p: P, ch: Ch) => number;
   /** In-place image effect. `scale` = long edge / 1000, so sizes match between preview and export. */
   fx?: (img: ImageData, p: P, scale: number) => void;
+  /** fx that fix the photo (light/color) run before the style fx, whatever their number. */
+  early?: boolean;
+  /** Custom "is this tool doing anything" check (default: first param moved off its default). */
+  active?: (p: P) => boolean;
 };
 
 export const TOTAL_TOOLS = 100;
@@ -245,13 +249,218 @@ export const TOOLS: Tool[] = [
     ],
     fx: fx.slit,
   },
+  {
+    n: 19,
+    id: "exposure",
+    name: "Exposure",
+    blurb: "Brightens or darkens in real camera stops, done in linear light the way a longer or shorter exposure would. +1 = twice the light.",
+    kind: "lut",
+    params: [{ key: "ev", label: "Stops", min: -4, max: 4, step: 0.05, def: 0, ends: ["← darker", "brighter →"] }],
+    curve: (x, p) => fx.enc(fx.LIN[Math.round(x * 255)] * Math.pow(2, p.ev)) / 255,
+  },
+  {
+    n: 20,
+    id: "contrast",
+    name: "Contrast",
+    blurb: "An S-curve that spreads tones away from the pivot. Black and white stay put, so nothing new clips. Negative flattens.",
+    kind: "lut",
+    params: [
+      { key: "amount", label: "Amount", min: -100, max: 100, step: 1, def: 0 },
+      { key: "pivot", label: "Pivot", min: 10, max: 90, step: 1, def: 50 },
+    ],
+    curve: (x, p) => {
+      const k = Math.pow(2, p.amount / 50), c = p.pivot / 100;
+      return x < c ? c * Math.pow(x / c, k) : 1 - (1 - c) * Math.pow((1 - x) / (1 - c), k);
+    },
+  },
+  {
+    n: 21,
+    id: "wb",
+    name: "White Balance",
+    blurb: "Set the color of the light in kelvin and it gets neutralized, from a real blackbody curve: 3200 K fixes tungsten orange, 6500 K = daylight (no change). Tint moves green ↔ magenta.",
+    kind: "fx",
+    early: true,
+    params: [
+      { key: "k", label: "Light (K)", min: 2000, max: 12000, step: 50, def: 6500, ends: ["← cooler", "warmer →"] },
+      { key: "tint", label: "Tint", min: -100, max: 100, step: 1, def: 0, ends: ["← green", "magenta →"] },
+    ],
+    active: (p) => p.k !== 6500 || p.tint !== 0,
+    fx: fx.wb,
+  },
+  {
+    n: 22,
+    id: "autogray",
+    name: "Auto Gray",
+    blurb: "One-slider color cast fix: assumes the midtones average out to gray and balances red, green and blue to match. Skips black and blown pixels.",
+    kind: "fx",
+    early: true,
+    params: [amt()],
+    fx: fx.autogray,
+  },
+  {
+    n: 23,
+    id: "satvib",
+    name: "Sat / Vibrance",
+    blurb: "Saturation pushes every color the same. Vibrance pushes dull colors more than strong ones and goes easy on skin. Neither pushes a color past its limit.",
+    kind: "fx",
+    early: true,
+    params: [
+      { key: "sat", label: "Saturation", min: -100, max: 100, step: 1, def: 0 },
+      { key: "vib", label: "Vibrance", min: -100, max: 100, step: 1, def: 0 },
+    ],
+    active: (p) => p.sat !== 0 || p.vib !== 0,
+    fx: fx.satvib,
+  },
+  {
+    n: 24,
+    id: "tones",
+    name: "Tone Recovery",
+    blurb: "Pulls down bright areas and lifts dark ones by area, not by pixel, so a bright sky comes back without going flat. Radius = how big an area counts as one.",
+    kind: "fx",
+    early: true,
+    params: [
+      { key: "hi", label: "Highlights", min: -100, max: 100, step: 1, def: 0, ends: ["← recover", "boost →"] },
+      { key: "sh", label: "Shadows", min: -100, max: 100, step: 1, def: 0, ends: ["← crush", "lift →"] },
+      { key: "radius", label: "Radius", min: 5, max: 150, step: 1, def: 40 },
+    ],
+    active: (p) => p.hi !== 0 || p.sh !== 0,
+    fx: fx.tones,
+  },
+  {
+    n: 25,
+    id: "clarity",
+    name: "Clarity",
+    blurb: "Midtone local contrast: brings out texture and shape without touching the blacks and whites. Negative gives a soft glow.",
+    kind: "fx",
+    early: true,
+    params: [{ key: "amount", label: "Amount", min: -100, max: 100, step: 1, def: 0 }],
+    fx: fx.clarity,
+  },
+  {
+    n: 26,
+    id: "sharpen",
+    name: "Sharpen",
+    blurb: "Unsharp mask on brightness only, so edges get crisp without color halos.",
+    kind: "fx",
+    early: true,
+    params: [
+      { key: "amount", label: "Amount", min: 0, max: 200, step: 1, def: 0 },
+      { key: "radius", label: "Radius", min: 1, max: 5, step: 1, def: 1 },
+    ],
+    fx: fx.sharpen,
+  },
+  {
+    n: 27,
+    id: "dehaze",
+    name: "Dehaze",
+    blurb: "Cuts through fog, smog and window glare by estimating how much haze sits on each area (dark-channel method). Negative adds haze.",
+    kind: "fx",
+    early: true,
+    params: [{ key: "amount", label: "Amount", min: -100, max: 100, step: 1, def: 0 }],
+    fx: fx.dehaze,
+  },
+  {
+    n: 28,
+    id: "grad",
+    name: "Grad Filter",
+    blurb: "A graduated ND filter in stops: darkens one side (sky by default) and fades out. Angle turns it, Position moves the edge.",
+    kind: "fx",
+    early: true,
+    params: [
+      { key: "stops", label: "Stops", min: 0, max: 4, step: 0.1, def: 0 },
+      { key: "angle", label: "Angle", min: 0, max: 359, step: 1, def: 0 },
+      { key: "pos", label: "Position", min: 0, max: 100, step: 1, def: 50 },
+      { key: "soft", label: "Softness", min: 0, max: 100, step: 1, def: 50 },
+    ],
+    fx: fx.grad,
+  },
+  {
+    n: 29,
+    id: "huewrap",
+    name: "Hue Wrap",
+    blurb: "Curve Shift for color: slides hue around the color wheel and wraps at 360°, keeping every pixel's brightness. Narrow the width to move only one color (say, the blue car).",
+    kind: "fx",
+    early: true,
+    params: [
+      { key: "shift", label: "Shift (°)", min: -180, max: 180, step: 1, def: 0 },
+      { key: "center", label: "Only near hue", min: 0, max: 359, step: 1, def: 0 },
+      { key: "width", label: "Width (180 = all)", min: 10, max: 180, step: 1, def: 180 },
+    ],
+    fx: fx.huewrap,
+  },
+  {
+    n: 30,
+    id: "keep",
+    name: "Color Keep",
+    blurb: "Turns everything gray except one color: pick the hue to keep and how wide a band.",
+    kind: "fx",
+    early: true,
+    params: [
+      amt(),
+      { key: "center", label: "Keep hue", min: 0, max: 359, step: 1, def: 0 },
+      { key: "width", label: "Width", min: 5, max: 120, step: 1, def: 30 },
+    ],
+    fx: fx.keep,
+  },
+  {
+    n: 31,
+    id: "aerochrome",
+    name: "Infrared Film",
+    blurb: "Color-infrared film look: leaves and grass glow red (plants reflect infrared), reds turn yellow-green, skies stay blue.",
+    kind: "fx",
+    params: [amt()],
+    fx: fx.aerochrome,
+  },
+  {
+    n: 32,
+    id: "tilt",
+    name: "Tilt-Shift",
+    blurb: "Fake miniature: one sharp band, blur growing above and below it. Works best on high, wide shots of streets.",
+    kind: "fx",
+    params: [
+      { key: "amount", label: "Blur", min: 0, max: 100, step: 1, def: 0 },
+      { key: "pos", label: "Sharp band at", min: 0, max: 100, step: 1, def: 60 },
+      { key: "band", label: "Band height", min: 0, max: 80, step: 1, def: 15 },
+    ],
+    fx: fx.tilt,
+  },
+  {
+    n: 33,
+    id: "zones",
+    name: "Zone Map",
+    blurb: "Check exposure: colors the photo by Ansel Adams zone, one stop each. Gray = zone V (middle gray), blue/violet = shadows, orange/red = near clipping, white = blown. Turn off before saving.",
+    kind: "fx",
+    params: [amt()],
+    fx: fx.zones,
+  },
+  {
+    n: 34,
+    id: "peaking",
+    name: "Focus Peaking",
+    blurb: "Check focus: paints the sharpest edges so you can see exactly what's in focus. Raise until only the subject lights up. Turn off before saving.",
+    kind: "fx",
+    params: [
+      { key: "amount", label: "Sensitivity", min: 0, max: 100, step: 1, def: 0 },
+      { key: "color", label: "Color", min: 0, max: 2, step: 1, def: 0, names: ["Red", "Yellow", "Cyan"] },
+    ],
+    fx: fx.peaking,
+  },
+  {
+    n: 35,
+    id: "zebra",
+    name: "Zebras",
+    blurb: "Check highlights: stripes over everything at or above the level, like a video camera. 100 = only pure white. Below 50 = off. Turn off before saving.",
+    kind: "fx",
+    params: [{ key: "level", label: "Level (%)", min: 0, max: 100, step: 1, def: 0 }],
+    fx: fx.zebra,
+  },
 ];
 
 export const defaults = (t: Tool) => Object.fromEntries(t.params.map((p) => [p.key, p.def])) as P;
 
 /** A tool does nothing when its first (strength) param is at its default. */
 export const isDefault = (t: Tool, v: P) =>
-  t.id === "shift" ? t.params.every((p) => v[p.key] === p.def) : v[t.params[0].key] === t.params[0].def;
+  t.active ? !t.active(v) : t.id === "shift" ? t.params.every((p) => v[p.key] === p.def) : v[t.params[0].key] === t.params[0].def;
 
 export function identityLut(): Lut {
   const a = new Uint8Array(256);
@@ -289,10 +498,13 @@ export function applyLut(src: Uint8ClampedArray, dst: Uint8ClampedArray, lut: Lu
   }
 }
 
+/** Photo fixes (early) first, then style fx, each group in list order. */
+const FX_ORDER = [...TOOLS.filter((t) => t.early), ...TOOLS.filter((t) => !t.early)];
+
 /** Run the active fx tools in list order, in place. */
 export function applyFx(img: ImageData, state: Record<string, P>, enabled: Record<string, boolean>) {
   const scale = Math.max(img.width, img.height) / 1000;
-  for (const t of TOOLS) {
+  for (const t of FX_ORDER) {
     if (t.kind !== "fx" || !t.fx) continue;
     const v = state[t.id];
     if (!v || !enabled[t.id] || isDefault(t, v)) continue;
