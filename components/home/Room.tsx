@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 export type Work = {
   id: string; href: string; kind: string; year: string; title: string; line: string; go: string;
-  art: "print" | "green" | "faces" | "poster" | "book" | "onion"; img?: string; pos?: string;
+  art: "print" | "green" | "faces" | "poster" | "book" | "onion" | "edit"; img?: string; pos?: string;
 };
 type Tile = { backgroundImage: string; backgroundSize: string; backgroundPosition: string };
 

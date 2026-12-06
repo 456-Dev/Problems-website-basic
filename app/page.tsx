@@ -51,6 +51,9 @@ const works: Work[] = [
     art: "poster", img: "/assets/america/film/poster-wall.jpg", pos: "50% 40%" },
   { id: "book", href: "/book/", kind: "Book", year: "2025", title: "They Said You Can’t",
     line: "The photography book. 160 full-color pages in 7 sections.", go: "See the book", art: "book", img: "/assets/board/book-front.jpg" },
+  { id: "edit", href: "/edit", kind: "Tool", year: "2026", title: "Image Editor",
+    line: "A photo editor in your browser. 35 tools so far, on the way to 100. Your photo never leaves your computer.",
+    go: "Edit a photo", art: "edit", img: "/assets/board/edit.svg" },
 ];
 
 export default function Home() {

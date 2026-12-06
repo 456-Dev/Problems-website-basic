@@ -18,7 +18,7 @@ body:has(.sr)::before, body:has(.sr)::after { display: none !important; }
 
 /* the row of works */
 .sr-works { position: relative; z-index: 1; list-style: none; margin: 0; padding: 0 var(--m);
-  display: grid; grid-template-columns: 1.45fr 1fr 1fr 1fr .9fr; gap: clamp(14px, 2.2vw, 40px);
+  display: grid; grid-template-columns: 1.45fr 1fr 1fr 1fr .9fr .9fr; gap: clamp(14px, 2.2vw, 40px);
   grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; padding-top: 4svh; padding-bottom: 2svh; }
 /* each cell is a size container: objects scale to the cell height (--oh) so nothing spills off the screen */
 .sr-work { position: relative; min-height: 0; container-type: size; --oh: calc(100cqh - var(--ph)); --ph: 175px; }
@@ -102,6 +102,12 @@ span.sr-green img { display: block; width: 100%; height: auto; box-shadow: 0 0 0
 .sr-work.sr-onion .sr-obj { box-shadow: 0 0 0 1px #000, 0 0 0 7px #191612, 0 0 0 8px #2c2720, 0 0 60px -8px #d77ae033, 0 34px 50px -12px #000; }
 .sr-work.hot.sr-onion .sr-onionplate img { transform: rotate(-8deg) scale(1.02); }
 
+/* Image Editor: the wraparound curve graph (tool 001) on a dark screen with a bezel */
+.sr-edit .sr-obj { width: min(100%, var(--oh)); padding: 6px; border-radius: 6px; background: #1c1c20;
+  box-shadow: 0 0 0 1px #000, 0 0 0 4px #2a2a30, 0 34px 50px -12px #000; }
+.sr-edit .sr-obj img { border-radius: 3px; transition: filter .8s ease; }
+.sr-work.hot.sr-edit .sr-obj img { filter: hue-rotate(120deg); }
+
 /* plaque under each work */
 .sr-plaque { position: relative; flex: none; margin-top: 22px; width: min(100%, 320px); text-align: center; height: calc(var(--ph) - 22px); }
 .sr-meta { display: block; font: 11px/1 SrType, ui-monospace, monospace; letter-spacing: .2em; text-transform: uppercase; color: #8a806f; }
@@ -128,8 +134,7 @@ span.sr-green img { display: block; width: 100%; height: auto; box-shadow: 0 0 0
 @media (max-width: 820px) {
   .sr-works { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 10px 14px; padding-top: 2svh; padding-bottom: 1svh; }
   .sr-work { --ph: 62px; }
-  .sr-work:first-child { grid-column: 1 / -1; }
-  .sr-print .sr-obj, .sr-green .sr-obj, .sr-poster .sr-obj, .sr-book .sr-obj, .sr-faces .sr-obj, .sr-onion .sr-obj { max-width: 100%; }
+  .sr-print .sr-obj, .sr-green .sr-obj, .sr-poster .sr-obj, .sr-book .sr-obj, .sr-faces .sr-obj, .sr-onion .sr-obj, .sr-edit .sr-obj { max-width: 100%; }
   .sr-work.sr-book > a.open .sr-obj { transform: translateX(30%) scale(.9) rotateX(14deg); }
   .sr-obj { transform: none; box-shadow: 0 14px 24px -8px #000, 0 0 0 1px #ffffff10; }
   .sr .sr-qtdlogo { right: -6px; top: -12px; width: 32px !important; height: 32px !important; }
