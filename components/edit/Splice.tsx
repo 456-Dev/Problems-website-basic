@@ -8,6 +8,12 @@ import type React from "react";
 
 const MAX_IN = 1024; // inputs are downscaled to this long side
 const MODEL_MB = 43;
+// "Run on our GPU": the official PyTorch Splice (DINO ViT-B/8) on our RTX 3060, through a private box endpoint
+// that only answers on our tailnet. Set at build time for tailnet builds only; the public build leaves it
+// empty, so the mode does not exist there.
+const GPU_API = (process.env.NEXT_PUBLIC_SPLICE_GPU || "").replace(/\/$/, "");
+type Mode = "local" | "gpu";
+type GpuState = { reach: "probe" | "ok" | "down"; worker?: string };
 type Slot = "a" | "b";
 type Phase = "idle" | "loading" | "prep" | "run" | "done" | "error";
 
@@ -73,6 +79,11 @@ export default function Splice() {
   const [backend, setBackend] = useState("");
   const [drag, setDrag] = useState<Slot | null>(null);
   const [phoneish, setPhoneish] = useState(false);
+  const [mode, setMode] = useState<Mode>("local");
+  const [gpu, setGpu] = useState<GpuState>({ reach: "probe" });
+  const [gpuSteps, setGpuSteps] = useState(3000);
+  const [queueAhead, setQueueAhead] = useState(0);
+  const gpuJob = useRef<string | null>(null);
   const raw = useRef<ImageData | null>(null);
   const outC = useRef<HTMLCanvasElement>(null);
   const stop = useRef(false);
@@ -90,6 +101,23 @@ export default function Splice() {
     setImg((s) => ({ ...s, [slot]: c }));
   }, []);
 
+  // tailnet-only GPU endpoint: probe it; unreachable (public internet, off-tailnet) = mode stays off
+  useEffect(() => {
+    if (!GPU_API) return;
+    let dead = false;
+    const probe = async () => {
+      try {
+        const r = await fetch(`${GPU_API}/api/splice/ping`, { signal: AbortSignal.timeout(4000) });
+        const j = await r.json();
+        const w = Object.values(j.workers || {}) as { gpu: string }[];
+        if (!dead) setGpu({ reach: "ok", worker: w.length ? decodeURIComponent(w[0].gpu || "GPU") : undefined });
+      } catch { if (!dead) setGpu({ reach: "down" }); }
+    };
+    probe();
+    const t = setInterval(probe, 20000);
+    return () => { dead = true; clearInterval(t); };
+  }, []);
+
   useEffect(() => {
     for (const s of ["a", "b"] as Slot[]) {
       const c = thumb[s].current, src = img[s];
@@ -101,17 +129,69 @@ export default function Splice() {
     const c = outC.current;
     if (!c || !im) return;
     let show = im;
-    if (final && img.a) {
+    if (final && img.a && mode === "local") {
       const { eng } = await loadEngine(() => {});
       show = await eng.upscale(im, img.a, MAX_IN, detail);
     }
     c.width = show.width; c.height = show.height;
     c.getContext("2d")!.putImageData(show, 0, 0);
-  }, [img.a, detail]);
+  }, [img.a, detail, mode]);
 
   useEffect(() => { if (phase === "done") paint(raw.current, true); }, [detail, phase, paint]);
 
+  const pngImageData = async (url: string) => {
+    const b = await (await fetch(url, { cache: "no-store" })).blob();
+    const bm = await createImageBitmap(b);
+    const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height;
+    const x = c.getContext("2d")!; x.drawImage(bm, 0, 0);
+    return x.getImageData(0, 0, c.width, c.height);
+  };
+
+  const goGpu = async () => {
+    if (!img.a || !img.b) return;
+    setErr(""); stop.current = false; raw.current = null; gpuJob.current = null;
+    setBackend("RTX 3060 · ViT-B/8");
+    try {
+      setPhase("prep");
+      setProg((p) => ({ ...p, step: 0, steps: gpuSteps, ms: 0 }));
+      const r = await fetch(`${GPU_API}/api/splice/jobs`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ a: img.a.toDataURL("image/png"), b: img.b.toDataURL("image/png"), steps: gpuSteps, worker: "pc3060" }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      const id: string = j.id; gpuJob.current = id;
+      let lastStep = -1;
+      for (;;) {
+        await new Promise((res) => setTimeout(res, 3000));
+        if (stop.current) { await fetch(`${GPU_API}/api/splice/jobs/${id}/cancel`, { method: "POST" }).catch(() => {}); throw new Error("cancelled"); }
+        const s = await (await fetch(`${GPU_API}/api/splice/jobs/${id}`, { cache: "no-store" })).json();
+        setQueueAhead(s.state === "queued" ? s.ahead || 0 : 0);
+        if (s.state === "failed" || s.state === "cancelled") throw new Error(s.error || s.state);
+        if (s.state === "done") {
+          raw.current = await pngImageData(`${GPU_API}/api/splice/jobs/${id}/result.png`);
+          setProg((q) => ({ ...q, step: s.steps, steps: s.steps, ms: s.ms_per_step || q.ms }));
+          setPhase("done");
+          return;
+        }
+        if (s.state === "running") {
+          setPhase("run");
+          setProg((q) => ({ ...q, step: s.step || 0, steps: s.steps, ms: s.ms_per_step || 0 }));
+          if (s.step > 0 && s.step !== lastStep) {
+            lastStep = s.step;
+            try { const im = await pngImageData(`${GPU_API}/api/splice/jobs/${id}/preview.png`); raw.current = im; paint(im, false); } catch {}
+          }
+        }
+      }
+    } catch (e: any) {
+      console.error(e);
+      setErr(String(e?.message || e));
+      setPhase("error");
+    }
+  };
+
   const go = async () => {
+    if (mode === "gpu") return goGpu();
     if (!img.a || !img.b) return;
     setErr(""); stop.current = false; raw.current = null;
     try {
@@ -197,7 +277,9 @@ export default function Splice() {
           )}
           {running && !raw.current && (
             <div className="sp-out-empty">
-              <b>{phase === "loading" ? `Loading model ${Math.round(prog.model * MODEL_MB)} / ${MODEL_MB} MB` : "Reading both photos…"}</b>
+              <b>{phase === "loading" ? `Loading model ${Math.round(prog.model * MODEL_MB)} / ${MODEL_MB} MB`
+                : mode === "gpu" ? (phase === "prep" && queueAhead ? `Waiting in line (${queueAhead} ahead)` : gpu.worker ? "Starting on the GPU…" : "Waiting for the GPU PC to come online…")
+                : "Reading both photos…"}</b>
             </div>
           )}
         </div>
@@ -209,10 +291,29 @@ export default function Splice() {
           <p className="ed-blurb">
             Trains a small network from scratch on your two photos. It learns to keep the structure photo&apos;s
             layout while matching the appearance photo&apos;s look, judged by a vision transformer (DINO).
-            Runs on your GPU; nothing is uploaded.
+            {" "}{mode === "gpu" ? "In this mode both photos go to our GPU box and are deleted after 3 days." : "Runs on your GPU; nothing is uploaded."}
           </p>
-          {phoneish && <p className="sp-warn">On a phone this is slow (several minutes or more) and can run out of memory. A laptop or desktop is much faster.</p>}
+          {GPU_API && gpu.reach === "ok" && (
+            <div className="sp-mode" role="tablist">
+              <button className={mode === "local" ? "on" : ""} disabled={running} onClick={() => setMode("local")}>This device</button>
+              <button className={mode === "gpu" ? "on" : ""} disabled={running} onClick={() => setMode("gpu")}>Run on our GPU</button>
+            </div>
+          )}
+          {mode === "gpu" && (
+            <p className="ed-blurb sp-gpu-note">
+              Sends both photos to our RTX 3060 over our private network and runs the paper&apos;s own code at full
+              quality (DINO ViT-B/8, full-size photo). {gpu.worker ? <>GPU online: <b>{gpu.worker}</b>.</> : <b>The GPU PC is offline right now; your job waits until it is back.</b>}
+            </p>
+          )}
+          {phoneish && mode === "local" && <p className="sp-warn">On a phone this is slow (several minutes or more) and can run out of memory. A laptop or desktop is much faster.</p>}
 
+          {mode === "gpu" ? (
+            <div className="ed-param">
+              <div className="ed-param-h"><span>Steps</span><b className="sp-num">{gpuSteps}</b></div>
+              <input type="range" min={500} max={10000} step={500} value={gpuSteps} disabled={running} onChange={(e) => setGpuSteps(+e.target.value)} />
+              <div className="ed-param-ends"><span>quick</span><span>paper (10000)</span></div>
+            </div>
+          ) : (<>
           <div className="ed-param">
             <div className="ed-param-h"><span>Steps</span><b className="sp-num">{steps}</b></div>
             <input type="range" min={200} max={4000} step={100} value={steps} disabled={running} onChange={(e) => setSteps(+e.target.value)} />
@@ -223,6 +324,7 @@ export default function Splice() {
             <input type="range" min={160} max={320} step={32} value={size} disabled={running} onChange={(e) => setSize(+e.target.value)} />
             <div className="ed-param-ends"><span>faster</span><span>sharper</span></div>
           </div>
+          </>)}
 
           {!running ? (
             <button className="sp-go" disabled={!img.a || !img.b} onClick={go}>GO</button>
@@ -241,7 +343,7 @@ export default function Splice() {
             </div>
           )}
 
-          {phase === "done" && (
+          {phase === "done" && mode === "local" && (
             <div className="ed-param">
               <div className="ed-param-h"><span>Detail from structure</span><b className="sp-num">{Math.round(detail * 100)}%</b></div>
               <input type="range" min={0} max={1} step={0.05} value={detail} onChange={(e) => setDetail(+e.target.value)} />
@@ -252,7 +354,7 @@ export default function Splice() {
 
           <p className="ed-blurb sp-cite">
             Method: <a href="https://arxiv.org/abs/2201.00424" target="_blank" rel="noreferrer">Splicing ViT Features for Semantic Appearance Transfer</a>,
-            Tumanyan, Bar-Tal, Bagon, Dekel (CVPR 2022). Features: DINO ViT-S/16 (Meta, Apache-2.0).
+            Tumanyan, Bar-Tal, Bagon, Dekel (CVPR 2022). Features: {mode === "gpu" ? "DINO ViT-B/8, the paper's model" : "DINO ViT-S/16"} (Meta, Apache-2.0).
             Works best when both photos show the same kind of thing (two cows, two landscapes).
           </p>
         </section>
