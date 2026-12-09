@@ -203,6 +203,10 @@ export default function Editor() {
       </main>
 
       <aside className="ed-side">
+        <a href="/splice" className="ed-card">
+          <b>SPLICE</b>
+          <span>Mix two photos: one gives the structure, the other the look</span>
+        </a>
         <ol className="ed-tools">
           {TOOLS.map((t) => (
             <li key={t.id}>

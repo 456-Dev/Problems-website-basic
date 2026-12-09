@@ -12,6 +12,9 @@
     "sync-episodes": "tsx scripts/sync-videos-to-sheets.ts"
   },
   "dependencies": {
+    "@tensorflow/tfjs-backend-webgl": "^4.22.0",
+    "@tensorflow/tfjs-backend-webgpu": "^4.22.0",
+    "@tensorflow/tfjs-core": "^4.22.0",
     "axios": "^1.7.7",
     "d3-geo": "^3.1.1",
     "dotenv": "^16.4.5",

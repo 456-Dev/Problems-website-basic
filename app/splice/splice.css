@@ -1,0 +1,54 @@
+/* SPLICE page: reuses the editor shell (edit.css), adds the two drop slots + result. */
+.sp-root { user-select: auto; }
+.sp-back { color: #888; text-decoration: none; }
+.sp-back:hover { color: #ff0; }
+.sp-stage { flex-direction: column; gap: 18px; align-items: stretch; }
+.sp-ins { display: flex; align-items: center; justify-content: center; gap: 14px; flex: 0 0 auto; }
+.sp-plus { font-size: 28px; font-weight: 700; color: #111; }
+.sp-drop { width: min(260px, 38%); display: flex; flex-direction: column; gap: 6px; }
+.sp-drop-in {
+  aspect-ratio: 4 / 3; width: 100%; padding: 0; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px dashed rgba(0,0,0,.45) !important; border-radius: 8px; background: rgba(255,255,255,.06);
+}
+.sp-drop.full .sp-drop-in { border: 2px solid #111 !important; background: #111; }
+.sp-drop.drag .sp-drop-in { border-color: #ff0 !important; border-style: solid !important; }
+.sp-drop-in canvas { max-width: 100%; max-height: 100%; display: block; }
+.sp-drop-empty { display: flex; flex-direction: column; align-items: center; color: #111; transform: translateY(-1.5%); }
+.sp-drop-empty b { font-size: 15px; }
+.sp-drop-empty span { font-size: 12px; opacity: .7; }
+.sp-drop-label { text-align: center; color: #111; font-size: 12px; }
+.sp-drop-label b { letter-spacing: .14em; }
+.sp-drop-label span { opacity: .7; }
+.sp-out { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative; }
+.sp-out .ed-canvas { max-height: 100%; }
+.sp-hide { display: none; }
+.sp-out-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; color: #111; text-align: center; transform: translateY(-1.5%); padding: 0 20px; }
+.sp-out-empty b { font-size: 18px; }
+.sp-out-empty span { font-size: 13px; opacity: .7; }
+.sp-num { font-variant-numeric: tabular-nums; }
+.sp-go {
+  background: #ff0 !important; color: #000 !important; border: 0; border-radius: 4px;
+  padding: 11px 0; font-weight: 700 !important; letter-spacing: .2em; font-size: 14px !important;
+}
+.sp-go:disabled { background: #3a3a3a !important; color: #888 !important; opacity: 1 !important; }
+.sp-cancel { background: #262626 !important; color: #e8e8e8 !important; border: 1px solid #555; }
+.sp-prog { display: flex; flex-direction: column; gap: 6px; }
+.sp-bar { height: 6px; background: #141414; border-radius: 3px; overflow: hidden; }
+.sp-bar i { display: block; height: 100%; background: #ff0; transition: width .2s linear; }
+.sp-warn { margin: 0; padding: 8px 10px; background: #2a2600; border-left: 3px solid #ff0; color: #ddd; font-size: 12px; }
+.sp-cite a { color: #ccc; }
+
+@media (max-width: 760px) {
+  .sp-root.ed-root { grid-template-rows: 48px auto auto; }
+  .sp-stage { padding: 12px; gap: 12px; }
+  .sp-drop { width: 44%; }
+  .sp-plus { font-size: 22px; }
+  .sp-out { min-height: 46dvh; }
+}
+.sp-title { font-weight: 700; letter-spacing: .12em; font-size: 12px; }
+.sp-back::after { content: " /"; color: #555; }
+@media (max-width: 760px) {
+  .sp-drop-label span { display: none; }
+}
+.sp-out .ed-canvas { width: 100%; height: 100%; object-fit: contain; box-shadow: none; }
